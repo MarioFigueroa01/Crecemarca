@@ -242,6 +242,7 @@ async function viewApp() {
   renderPanel();
 }
 async function reloadBiz() {
+  if (!S.biz) return;
   const { data } = await sb.from('businesses').select('*').eq('id', S.biz.id).single();
   if (data) S.biz = data;
   await loadBiz();
@@ -547,7 +548,10 @@ document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]'); if (!f) return;
   e.preventDefault();
   const fn = forms[f.dataset.form];
-  if (fn) Promise.resolve(fn(new FormData(f), f)).catch(fail);
+  if (!fn || f.dataset.busy) return;
+  const data = new FormData(f), btn = f.querySelector('[type=submit]');
+  f.dataset.busy = '1'; if (btn) btn.disabled = true;
+  Promise.resolve(fn(data, f)).catch(fail).finally(() => { delete f.dataset.busy; if (btn) btn.disabled = false; });
 });
 
 route();
