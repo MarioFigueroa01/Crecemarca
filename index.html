@@ -72,6 +72,55 @@ input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none;accent-color:
 .rev p{margin:6px 0}
 .ver{color:var(--green);font-weight:800;font-size:15px}
 .big-cta{position:sticky;bottom:12px}
+
+/* ---- Interfaz profesional ---- */
+:root{--ink:#0f1b26;--mute:#526273;--bg:#f4f6f9;--line:#dbe2ea;--pri:#14466e;--pri-d:#0c304d;--navy:#0d1d2c}
+body{font-size:17px}
+h1{font-size:25px;font-weight:800;letter-spacing:-.3px;margin:4px 0 6px}
+h2{font-size:14px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mute);margin:24px 0 10px}
+.wrap{padding:16px 16px 112px}
+.card{border-radius:14px;padding:18px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(13,29,44,.05)}
+label{font-size:15px;margin:14px 0 6px}
+input,textarea,select{border-width:1.5px;border-radius:10px}
+.btn{border-radius:12px;min-height:52px;font-size:17px;font-weight:700}
+.btn.sm{min-height:44px;font-size:15px;border-radius:10px}
+.btn.line{border:1.5px solid var(--line)}
+.btn.red{border-width:1.5px}
+.top{padding:12px 16px}
+.top .in{justify-content:flex-start;gap:12px}
+.ava{flex:none;width:44px;height:44px;border-radius:12px;background:var(--gold);color:#0d1d2c;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:21px}
+.who{flex:1;min-width:0;line-height:1.25}
+.who small{display:block;font-size:12px;font-weight:700;letter-spacing:.6px;color:#ffc83d;text-transform:uppercase}
+.who b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.out{flex:none;min-height:44px;background:transparent;color:#dbe6ef;border:1px solid #37516a;border-radius:10px;font:inherit;font-size:14px;font-weight:700;padding:0 14px;cursor:pointer}
+.days{display:flex;align-items:center;gap:12px;border-radius:12px;padding:12px 14px;border:1px solid transparent;font-size:15px;font-weight:600;line-height:1.35}
+.days>div{flex:1}
+.days b{font-size:17px}
+.days::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:currentColor}
+.days.ok{background:#eaf6ef;border-color:#bfe3cd}
+.days.warn{background:#fff6e0;border-color:#f3d48a}
+.days.bad{background:#fdeceb;border-color:#f3bcb8}
+.hero{background:linear-gradient(140deg,#14466e,#0d1d2c);color:#fff;border-radius:16px;padding:20px;margin:0 0 12px}
+.hero .lbl{font-size:13px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#b9cbda}
+.hero .num{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.hero .num b{font-size:46px;line-height:1}
+.hero .stars{font-size:26px}
+.hero .two{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #2d4a63;padding-top:12px}
+.hero .two b{display:block;font-size:24px;line-height:1.2}
+.hero .two span{font-size:14px;color:#b9cbda}
+.url{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px}
+.two-btn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two-btn .btn{width:100%;margin:0;text-decoration:none}
+.nav{background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 12px rgba(13,29,44,.08);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:66px;color:#526273;font-size:12px;padding:6px 0}
+.nav button svg{width:24px;height:24px;padding:3px 12px;box-sizing:content-box;border-radius:999px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:#14466e;box-shadow:none}
+.nav button.on svg{background:#ffe9ae}
+.toast{bottom:92px}
+.info summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 16px;font-weight:700;cursor:pointer;margin:12px 0}
+.info summary::after{content:'+';font-size:22px;color:var(--mute)}
+.info[open] summary::after{content:'−'}
+.info h3{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -87,6 +136,9 @@ const pub = (fn, args) => fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST',
   .then(async r => { const j = await r.json().catch(() => null); return r.ok ? { data: j, error: null } : { data: null, error: j || { message: 'Error de conexión' } }; })
   .catch(() => ({ data: null, error: { message: 'Sin conexión' } }));
 let sb = null;
+const AUTH_HASH = location.hash || '';
+let pendingRecovery = /[#&]type=recovery(&|$)/.test(AUTH_HASH);
+let linkError = /[#&]error(_code)?=/.test(AUTH_HASH);
 async function loadSB() {
   if (sb) return sb;
   if (!window.supabase) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'; t.onload = ok; t.onerror = no; document.head.appendChild(t); });
@@ -116,7 +168,7 @@ function toast(msg, err) {
 }
 const FAKE_INFO = `<div class="card"><h3>Sobre las reseñas falsas</h3>
   <p><b>Qué es:</b> pedirle a familiares o conocidos que opinen de trabajos que nunca se hicieron. Engaña a quien te busca y puede ser publicidad engañosa.</p>
-  <p><b>Cómo lo evitamos:</b> cada link sirve una sola vez, cada WhatsApp puede opinar una sola vez, hay un máximo de 10 links por día, quien lee puede reportar una opinión y nadie puede editar ni borrar las opiniones.</p>
+  <p><b>Cómo lo evitamos:</b> cada link sirve una sola vez, cada WhatsApp puede opinar como mucho una vez cada 30 días, hay un máximo de 10 links por día, quien lee puede reportar una opinión y nadie puede editar ni borrar las opiniones.</p>
   <p><b>Qué pasa si se detecta:</b> se ocultan esas opiniones y la cuenta se pausa, sin devolución del pago.</p>
   <p class="small">Las reseñas reales son lo que hace que tu página convenza. Una sola falsa que se note le resta valor a todas.</p></div>`;
 function daysLeft(dateStr) {
@@ -159,7 +211,7 @@ async function viewPublic(slug) {
     ${data.services.length ? `<h2>Servicios</h2><div class="card">${data.services.map(s => `<div class="svc"><span>${esc(s.name)}</span><b>${s.price_from ? 'desde $' + esc(s.price_from) : ''}</b></div>`).join('')}</div>` : ''}
     ${data.photos.length ? `<h2>Trabajos: antes y después</h2><div class="photos">${[...antes, ...desp].map(p => `<div class="ph"><img loading="lazy" src="${photoUrl(p.path)}" alt="${esc(p.caption || 'Trabajo ' + p.kind)}"><span class="tag">${p.kind === 'antes' ? 'Antes' : 'Después'}</span></div>`).join('')}</div>` : ''}
     <h2>Opiniones</h2>
-    ${data.reviews.length ? data.reviews.map(r => `<div class="card rev"><div class="stars" aria-label="${r.stars} de 5">${starsTxt(r.stars)}</div>${r.comment ? `<p>${esc(r.comment)}</p>` : ''}<p class="small">${esc(r.author || 'Cliente')} · ${fmtDate(r.date)}</p><p class="ver">✓ Opinión por link único${r.job_type ? ' · ' + esc(r.job_type) : ''}</p>${r.reply ? `<p class="small"><b>Respuesta:</b> ${esc(r.reply)}</p>` : ''}<button class="btn sm line" data-act="report" data-id="${r.id}">Reportar opinión</button></div>`).join('') : '<p class="mute">Todavía no hay opiniones publicadas.</p>'}
+    ${data.reviews.length ? data.reviews.map(r => `<div class="card rev"><div class="stars" aria-label="${r.stars} de 5">${starsTxt(r.stars)}</div>${r.comment ? `<p>${esc(r.comment)}</p>` : ''}<p class="small">${esc(r.author || 'Cliente')} · ${fmtDate(r.date)}${r.returning ? ' <span class="badge ok">Cliente que volvió</span>' : ''}</p><p class="ver">✓ Opinión por link único${r.job_type ? ' · ' + esc(r.job_type) : ''}</p>${r.reply ? `<p class="small"><b>Respuesta:</b> ${esc(r.reply)}</p>` : ''}<button class="btn sm line" data-act="report" data-id="${r.id}">Reportar opinión</button></div>`).join('') : '<p class="mute">Todavía no hay opiniones publicadas.</p>'}
     <p class="small">Cada opinión entra con un link de un solo uso. Si creés que alguna es falsa, tocá "Reportar opinión" y la revisamos.</p>
     <h2>Contacto y ubicación</h2>
     <div class="card">
@@ -228,6 +280,10 @@ function viewNewPassword() {
 async function viewApp() {
   try { await loadSB(); } catch (e) { app.innerHTML = '<div class="wrap center"><h1>Sin conexión</h1><p class="mute">Revisá tu internet e intentá de nuevo.</p></div>'; return; }
   const { data: { session } } = await sb.auth.getSession();
+  if (pendingRecovery) { pendingRecovery = false; S.pwRecovery = true; }
+  if (linkError) { linkError = false; history.replaceState(null, '', base()); if (!session) return viewAuth('reset', 'El link del mail venció o ya se usó. Pedí uno nuevo.'); }
+  if (S.pwRecovery && session) return viewNewPassword();
+  if (S.pwRecovery && !session) { S.pwRecovery = false; return viewAuth('reset', 'El link del mail venció. Pedí uno nuevo.'); }
   if (!session) return viewAuth();
   S.user = session.user;
   const { data: adm } = await sb.rpc('is_admin');
@@ -268,12 +324,22 @@ async function loadAdmin() {
 const isOwner = () => S.admin || (S.biz && S.biz.owner_id === S.user.id);
 const publicUrl = () => base() + '#/p/' + S.biz.slug;
 
+const ICON = {
+  inicio: '<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',
+  pagina: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  fotos: '<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 3 3 4-5 4 5"/>',
+  links: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+  opiniones: '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.200 1.100 6.100-5.400-3-5.400 3 1.100-6.100L3.200 9.400l6.100-.8z"/>',
+  pro: '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>',
+  admin: '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c1.800.9 3 2.900 3 5.500"/>',
+  reportes: '<path d="M5 21V4h11l-2 4 2 4H5"/>'
+};
 function renderPanel() {
   const b = S.biz;
   if (S.admin && S.adminMode === undefined) S.adminMode = true;
   const am = S.admin && S.adminMode;
   if (am && S.tab !== 'admin' && S.tab !== 'reportes') S.tab = 'admin';
-  const tabs = am ? [['admin', 'Clientes'], ['reportes', 'Reportes']] : [['inicio', 'Inicio'], ['pagina', 'Mi página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
+  const tabs = am ? [['admin', 'Clientes'], ['reportes', 'Reportes']] : [['inicio', 'Inicio'], ['pagina', 'Página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
   let body = '';
   if (am) {
     body = S.tab === 'reportes' ? '<h1>Reportes</h1>' + adminAlerts() : tabAdmin();
@@ -283,12 +349,13 @@ function renderPanel() {
     const d = daysLeft(b.access_until), dead = d < 0 || !b.active;
     const cls = dead ? 'bad' : d <= 7 ? 'warn' : 'ok';
     const txt = !b.active ? '<b>Cuenta pausada</b><br>Tu página no se muestra. Hablá con quien te la armó.' : d < 0 ? '<b>Acceso vencido</b><br>Tu página está pausada y no podés hacer cambios. Renovala para volver a activarla.' : d === 0 ? '<b>Hoy es tu último día de acceso</b>' : `<b>${d}</b> ${d === 1 ? 'día' : 'días'} de acceso restantes <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
-    body = `<div class="days ${cls}" role="status">${txt}</div>` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
+    body = `<div class="days ${cls}" role="status"><div>${txt}</div></div>` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
   }
-  app.innerHTML = `<div class="top"><div class="in"><span class="logo">★ CreceMarca</span><span>${am ? '<span class="badge pro">ADMIN</span>' : b ? esc(b.name) + ' <span class="badge ' + (b.plan === 'pro' ? 'pro' : '') + '">' + (b.plan === 'pro' ? 'PRO' : 'BÁSICO') + '</span>' : ''}</span></div></div>
+  const title = am ? 'Administrador' : b ? b.name : 'Mi panel';
+  app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
   <div class="wrap">${S.admin && !am ? '<button class="btn sm gold" data-act="adm-back">← Volver a Admin</button>' : ''}${!am && S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
-  <button class="btn sm line" data-act="logout">Salir</button> <span class="small">${esc(S.user.email)}</span></div>
-  <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></nav>`;
+  <p class="small center">${esc(S.user.email)}</p></div>
+  <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div></nav>`;
 }
 const writable = () => S.biz && S.biz.active && daysLeft(S.biz.access_until) >= 0 || S.admin;
 
@@ -296,15 +363,16 @@ function tabInicio() {
   const r = S.data.reviews, avg = r.length ? (r.reduce((a, x) => a + x.stars, 0) / r.length).toFixed(1).replace('.', ',') : '–';
   const pend = S.data.links.filter(l => !l.used).length;
   const low = r.filter(x => x.stars <= 2 && !x.seen);
-  return `<h1>Inicio</h1>
-  ${low.length ? `<div class="days bad">⚠ Tenés ${low.length} opinión${low.length > 1 ? 'es' : ''} baja${low.length > 1 ? 's' : ''} sin ver. Conviene responder pronto. <button class="btn sm line" data-act="tab" data-t="opiniones">Ver</button></div>` : ''}
-  <div class="grid3"><div class="stat"><b class="stars" style="font-size:26px">${avg}★</b><span>Promedio</span></div><div class="stat"><b>${r.length}</b><span>Opiniones</span></div><div class="stat"><b>${pend}</b><span>Links pendientes</span></div></div>
+  return `${low.length ? `<div class="days bad"><div>Tenés ${low.length} opinión${low.length > 1 ? 'es' : ''} baja${low.length > 1 ? 's' : ''} sin ver.</div><button class="btn sm line" data-act="tab" data-t="opiniones">Ver</button></div>` : ''}
+  <div class="hero"><span class="lbl">Tu calificación</span>
+    <div class="num"><b>${avg}</b><span class="stars" aria-hidden="true">${starsTxt(r.length ? Math.round(r.reduce((a, x) => a + x.stars, 0) / r.length) : 0)}</span></div>
+    <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div><div><b>${pend}</b><span>Links sin usar</span></div></div></div>
+  <button class="btn gold" data-act="tab" data-t="links">+ Pedir una opinión</button>
   <h2>Tu página</h2>
-  <div class="card"><p class="small" style="word-break:break-all">${esc(publicUrl())}</p>
-  <button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver mi página</a></div>
+  <div class="card"><div class="url">${esc(publicUrl())}</div>
+  <div class="two-btn"><button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver página</a></div></div>
   <h2>Últimas opiniones</h2>
-  ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Generá un link después de tu próximo trabajo.</p>'}
-  <button class="btn gold" data-act="tab" data-t="links">Generar link de un solo uso</button>`;
+  ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Generá un link después de tu próximo trabajo.</p>'}`;
 }
 
 function svcRow(s = {}) {
@@ -352,25 +420,25 @@ function tabLinks() {
   <form data-form="link"><div class="card">
     <label for="j1">Trabajo realizado</label><input id="j1" name="job_type" placeholder="Ej: Instalación de split" required>
     <label for="j2">WhatsApp del cliente (obligatorio, no se muestra)</label><input id="j2" name="client_phone" inputmode="tel" placeholder="Con característica, ej: 3854123456" required minlength="8">
-    <p class="small">Cada número puede opinar una sola vez y hay un máximo de 10 links por día.</p>
+    <p class="small">Un mismo cliente puede volver a opinar 30 días después, por otro trabajo. Máximo 10 links por día.</p>
     <button class="btn gold" type="submit" ${writable() ? '' : 'disabled'}>Generar link</button></div></form>
   ${nl ? `<div class="card"><h3>Link nuevo</h3><p style="word-break:break-all"><b>${esc(nl.url)}</b></p>
     <a class="btn green" target="_blank" rel="noopener" href="${wa(nl.phone, 'Hola, gracias por confiar en ' + S.biz.name + '. ¿Me dejás tu opinión del trabajo? Es un minuto: ' + nl.url)}">Enviar por WhatsApp</a>
     <button class="btn line" data-act="copy" data-v="${esc(nl.url)}">Copiar link</button></div>` : ''}
   <h2>Últimos links</h2>
-  <div class="card">${S.data.links.map(l => `<div class="svc"><span>${esc(l.job_type || 'Trabajo')} <span class="small">· ${fmtDate(l.created_at)}</span></span><span class="badge ${l.used ? 'ok' : 'warn'}">${l.used ? 'Usado' : 'Pendiente'}</span></div>`).join('') || '<p class="mute">Todavía no generaste links.</p>'}</div>`;
+  <div class="card">${S.data.links.map(l => `<div class="svc"><span>${esc(l.job_type || 'Trabajo')} <span class="small">· ${fmtDate(l.created_at)}</span></span>${l.used ? '<span class="badge ok">Usado</span>' : `<a class="btn sm green" target="_blank" rel="noopener" href="${wa(l.client_phone, 'Hola, gracias por confiar en ' + S.biz.name + '. ¿Me dejás tu opinión del trabajo? Es un minuto: ' + base() + '#/o/' + l.token)}">Reenviar</a>`}</div>`).join('') || '<p class="mute">Todavía no generaste links.</p>'}</div>`;
 }
 
 function tabOpiniones() {
   const r = S.data.reviews;
   return `<h1>Opiniones</h1><p class="mute">No se pueden editar ni borrar. Podés responderlas.</p>
-  ${FAKE_INFO}
   ${r.map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div> ${x.stars <= 2 && !x.seen ? '<span class="badge bad">Baja · sin ver</span>' : ''}
     <p>${esc(x.comment) || '<i>Sin comentario</i>'}</p>
     <p class="small">${esc(x.author_name || 'Cliente')} · ${fmtDate(x.created_at)} · ${x.allow_publish ? 'Se publica' : 'No autorizó publicar'}</p>
     <p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p>
     <form data-form="reply" data-id="${x.id}"><label for="r${x.id}">Tu respuesta</label><textarea id="r${x.id}" name="reply" maxlength="400">${esc(x.reply)}</textarea><button class="btn sm" type="submit" ${writable() ? '' : 'disabled'}>Guardar respuesta</button>
-    ${x.seen ? '' : `<button type="button" class="btn sm line" data-act="seen" data-id="${x.id}">Marcar como vista</button>`}</form></div>`).join('') || '<p class="mute">Todavía no hay opiniones.</p>'}`;
+    ${x.seen ? '' : `<button type="button" class="btn sm line" data-act="seen" data-id="${x.id}">Marcar como vista</button>`}</form></div>`).join('') || '<p class="mute">Todavía no hay opiniones.</p>'}
+  <details class="info"><summary>Sobre las reseñas falsas</summary>${FAKE_INFO}</details>`;
 }
 
 function tabPro() {
@@ -495,7 +563,7 @@ const forms = {
   async newpw(fd) {
     const { error } = await sb.auth.updateUser({ password: fd.get('password') });
     if (error) return fail(error);
-    S.pwRecovery = false; location.hash = '#/'; viewApp();
+    S.pwRecovery = false; history.replaceState(null, '', base()); toast('Clave guardada'); await viewApp();
   },
   async pagina(fd) {
     const up = { name: fd.get('name').trim(), rubro: fd.get('rubro'), years: fd.get('years'), credentials: fd.get('credentials'), bio: fd.get('bio'), whatsapp: fd.get('whatsapp'), zone: fd.get('zone'), address: fd.get('address'), hide_address: fd.get('hide_address') === 'on', hours: fd.get('hours'), google_review_url: fd.get('google_review_url') };
