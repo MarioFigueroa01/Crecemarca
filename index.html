@@ -121,6 +121,15 @@ input,textarea,select{border-width:1.5px;border-radius:10px}
 .info summary::after{content:'+';font-size:22px;color:var(--mute)}
 .info[open] summary::after{content:'−'}
 .info h3{display:none}
+.contact{padding:4px 16px 16px}
+.crow{display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.crow:last-child{border:0}
+.crow>div{min-width:0}
+.cico{flex:none;width:46px;height:46px;border-radius:12px;background:#e8f0f7;color:var(--pri);display:flex;align-items:center;justify-content:center}
+.cico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.crow small{display:block;font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--mute)}
+.crow b{display:block;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.btn.map{margin-top:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -168,7 +177,7 @@ function toast(msg, err) {
 }
 const FAKE_INFO = `<div class="card"><h3>Sobre las reseñas falsas</h3>
   <p><b>Qué es:</b> pedirle a familiares o conocidos que opinen de trabajos que nunca se hicieron. Engaña a quien te busca y puede ser publicidad engañosa.</p>
-  <p><b>Cómo lo evitamos:</b> cada link sirve una sola vez, cada WhatsApp puede opinar como mucho una vez cada 30 días, hay un máximo de 10 links por día, quien lee puede reportar una opinión y nadie puede editar ni borrar las opiniones.</p>
+  <p><b>Cómo lo evitamos:</b> cada link sirve una sola vez, cada WhatsApp puede opinar como mucho una vez cada 30 días, hay un máximo de 10 links por día y nadie puede editar ni borrar las opiniones.</p>
   <p><b>Qué pasa si se detecta:</b> se ocultan esas opiniones y la cuenta se pausa, sin devolución del pago.</p>
   <p class="small">Las reseñas reales son lo que hace que tu página convenza. Una sola falsa que se note le resta valor a todas.</p></div>`;
 function daysLeft(dateStr) {
@@ -194,6 +203,13 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 /* ---------- Public page ---------- */
+const CI = {
+  zona: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  dir: '<path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+  hora: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+  tel: '<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
+};
+const contactRow = (ic, label, value) => value ? `<div class="crow"><span class="cico"><svg viewBox="0 0 24 24" aria-hidden="true">${CI[ic]}</svg></span><div><small>${label}</small><b>${esc(value)}</b></div></div>` : '';
 async function viewPublic(slug) {
   app.innerHTML = '<div class="wrap center"><p class="mute">Cargando…</p></div>';
   const { data, error } = await pub('get_public_page', { p_slug: slug });
@@ -205,23 +221,24 @@ async function viewPublic(slug) {
   const avg = data.avg ? Number(data.avg).toFixed(1).replace('.', ',') : null;
   app.innerHTML = `<div class="wrap">
     <h1>${esc(data.name)}</h1>
-    <p class="mute">${esc(data.rubro)}${data.zone ? ' · ' + esc(data.zone) : ''}</p>
-    ${avg ? `<p><span class="stars">★</span> <b>${avg}</b> <span class="mute">(${data.count} opiniones)</span></p>` : ''}
+    <p class="mute">${[data.rubro, data.zone].filter(Boolean).map(esc).join(' · ')}</p>
+    ${avg ? `<p><span class="stars">★</span> <b>${avg}</b> <span class="mute">(${data.count} ${data.count === 1 ? 'opinión' : 'opiniones'})</span></p>` : ''}
+    ${data.whatsapp ? `<a class="btn green" target="_blank" rel="noopener" data-act="track-wa" data-slug="${esc(slug)}" href="${wa(data.whatsapp, 'Hola, vi tu página y quería hacerte una consulta.')}">Escribir por WhatsApp</a>` : ''}
     ${(data.bio || data.years || data.credentials) ? `<div class="card"><h3>Perfil</h3>${data.years ? `<p>${esc(data.years)} de experiencia</p>` : ''}${data.credentials ? `<p>${esc(data.credentials)}</p>` : ''}${data.bio ? `<p>${esc(data.bio)}</p>` : ''}</div>` : ''}
     ${data.services.length ? `<h2>Servicios</h2><div class="card">${data.services.map(s => `<div class="svc"><span>${esc(s.name)}</span><b>${s.price_from ? 'desde $' + esc(s.price_from) : ''}</b></div>`).join('')}</div>` : ''}
     ${data.photos.length ? `<h2>Trabajos: antes y después</h2><div class="photos">${[...antes, ...desp].map(p => `<div class="ph"><img loading="lazy" src="${photoUrl(p.path)}" alt="${esc(p.caption || 'Trabajo ' + p.kind)}"><span class="tag">${p.kind === 'antes' ? 'Antes' : 'Después'}</span></div>`).join('')}</div>` : ''}
     <h2>Opiniones</h2>
-    ${data.reviews.length ? data.reviews.map(r => `<div class="card rev"><div class="stars" aria-label="${r.stars} de 5">${starsTxt(r.stars)}</div>${r.comment ? `<p>${esc(r.comment)}</p>` : ''}<p class="small">${esc(r.author || 'Cliente')} · ${fmtDate(r.date)}${r.returning ? ' <span class="badge ok">Cliente que volvió</span>' : ''}</p><p class="ver">✓ Opinión por link único${r.job_type ? ' · ' + esc(r.job_type) : ''}</p>${r.reply ? `<p class="small"><b>Respuesta:</b> ${esc(r.reply)}</p>` : ''}<button class="btn sm line" data-act="report" data-id="${r.id}">Reportar opinión</button></div>`).join('') : '<p class="mute">Todavía no hay opiniones publicadas.</p>'}
-    <p class="small">Cada opinión entra con un link de un solo uso. Si creés que alguna es falsa, tocá "Reportar opinión" y la revisamos.</p>
+    ${data.reviews.length ? data.reviews.map(r => `<div class="card rev"><div class="stars" aria-label="${r.stars} de 5">${starsTxt(r.stars)}</div>${r.private ? '<p class="mute">El cliente prefirió no publicar su comentario.</p>' : r.comment ? `<p>${esc(r.comment)}</p>` : ''}<p class="small">${esc(r.author || 'Cliente')} · ${fmtDate(r.date)}${r.returning ? ' <span class="badge ok">Cliente que volvió</span>' : ''}</p><p class="ver">✓ Opinión por link único${r.job_type ? ' · ' + esc(r.job_type) : ''}</p>${r.reply ? `<p class="small"><b>Respuesta:</b> ${esc(r.reply)}</p>` : ''}</div>`).join('') : '<p class="mute">Todavía no hay opiniones publicadas.</p>'}
+    <p class="small">Cada opinión entra con un link de un solo uso.</p>
     <h2>Contacto y ubicación</h2>
-    <div class="card">
-      ${data.zone ? `<p><b>Zona de servicio:</b> ${esc(data.zone)}</p>` : ''}
-      ${data.address ? `<p><b>Dirección:</b> ${esc(data.address)}</p>` : ''}
-      ${data.hours ? `<p><b>Horario:</b> ${esc(data.hours)}</p>` : ''}
-      ${data.whatsapp ? `<p><b>WhatsApp:</b> ${esc(data.whatsapp)}</p>` : ''}
-      ${data.address ? `<a class="btn line" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address + ' ' + data.zone)}">Ver en el mapa</a>` : ''}
+    <div class="card contact">
+      ${contactRow('zona', 'Zona de trabajo', data.zone)}
+      ${contactRow('dir', 'Dirección', data.address)}
+      ${contactRow('hora', 'Horarios', data.hours)}
+      ${contactRow('tel', 'WhatsApp', data.whatsapp)}
+      ${data.address ? `<a class="btn map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address + ' ' + data.zone)}">Ver en el mapa</a>` : ''}
     </div>
-    ${data.whatsapp ? `<a class="btn green big-cta" target="_blank" rel="noopener" data-act="track-wa" data-slug="${esc(slug)}" href="${wa(data.whatsapp, 'Hola, vi tu página y quería hacerte una consulta.')}">Escribir por WhatsApp</a>` : ''}
+    ${data.whatsapp ? `<a class="btn green" target="_blank" rel="noopener" data-act="track-wa" data-slug="${esc(slug)}" href="${wa(data.whatsapp, 'Hola, vi tu página y quería hacerte una consulta.')}">Escribir por WhatsApp</a>` : ''}
     <p class="center small">Hecho con CreceMarca</p>
   </div>`;
 }
@@ -244,7 +261,7 @@ async function viewOpinion(token) {
       <textarea id="c" name="comment" maxlength="600" placeholder="Escribí tu comentario"></textarea>
       <label for="n">Tu nombre (opcional)</label>
       <input id="n" name="name" maxlength="60" autocomplete="given-name">
-      <label class="chk"><input type="checkbox" name="allow"> Pueden publicar mi opinión en su página</label>
+      <label class="chk"><input type="checkbox" name="allow" checked> Pueden publicar mi opinión en su página</label>
       <button class="btn" type="submit">Enviar opinión</button>
     </form>
     <p class="center small">Este link sirve para una sola opinión.</p>
@@ -294,7 +311,7 @@ async function viewApp() {
   if (!S.biz || !S.list.concat(S.biz).some(b => b.id === S.biz.id)) S.biz = S.list[0] || null;
   if (S.biz) { S.biz = S.list.find(b => b.id === S.biz.id) || S.biz; await loadBiz(); }
   if (!S.biz && S.admin) S.tab = 'admin';
-  if ((S.tab === 'admin' || S.tab === 'reportes') && S.admin) await loadAdmin();
+  if (S.tab === 'admin' && S.admin) await loadAdmin();
   renderPanel();
 }
 async function reloadBiz() {
@@ -318,8 +335,6 @@ async function loadAdmin() {
   const { data, error } = await sb.rpc('admin_list_businesses');
   if (error) toast(error.message, true);
   S.adminRows = data || [];
-  const al = await sb.rpc('admin_alerts');
-  S.alerts = al.data || { biz: [], reported: [] };
 }
 const isOwner = () => S.admin || (S.biz && S.biz.owner_id === S.user.id);
 const publicUrl = () => base() + '#/p/' + S.biz.slug;
@@ -332,17 +347,16 @@ const ICON = {
   opiniones: '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.200 1.100 6.100-5.400-3-5.400 3 1.100-6.100L3.200 9.400l6.100-.8z"/>',
   pro: '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>',
   admin: '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c1.800.9 3 2.900 3 5.500"/>',
-  reportes: '<path d="M5 21V4h11l-2 4 2 4H5"/>'
 };
 function renderPanel() {
   const b = S.biz;
   if (S.admin && S.adminMode === undefined) S.adminMode = true;
   const am = S.admin && S.adminMode;
-  if (am && S.tab !== 'admin' && S.tab !== 'reportes') S.tab = 'admin';
-  const tabs = am ? [['admin', 'Clientes'], ['reportes', 'Reportes']] : [['inicio', 'Inicio'], ['pagina', 'Página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
+  if (am && S.tab !== 'admin') S.tab = 'admin';
+  const tabs = am ? [['admin', 'Clientes']] : [['inicio', 'Inicio'], ['pagina', 'Página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
   let body = '';
   if (am) {
-    body = S.tab === 'reportes' ? '<h1>Reportes</h1>' + adminAlerts() : tabAdmin();
+    body = tabAdmin();
   } else if (!b) {
     body = `<div class="card"><h1>Todavía no tenés acceso</h1><p>Pedile a quien te armó la página que cargue tu mail <b>${esc(S.user.email)}</b> en el sistema. Después volvé a ingresar.</p></div>`;
   } else {
@@ -469,14 +483,6 @@ function tabPro() {
   ${c.phone ? `<a class="btn sm green" target="_blank" rel="noopener" href="${wa(c.phone, 'Hola ' + c.name + ', te escribe ' + S.biz.name + '.')}">WhatsApp</a>` : ''}<button class="btn sm red" data-act="del-client" data-id="${c.id}">Borrar</button></div>`).join('') || '<p class="mute">Todavía no cargaste clientes.</p>'}`;
 }
 
-function adminAlerts() {
-  const a = S.alerts || { biz: [], reported: [] };
-  if (!a.biz.length && !a.reported.length) return '<h2>Alertas de reseñas</h2><div class="card"><p class="mute">Sin movimientos raros por ahora.</p></div>';
-  return '<h2>Alertas de reseñas</h2>' + a.biz.map(b => `<div class="card"><b>${esc(b.name)}</b><br><span class="small">Links 24 h: ${b.links_24h} · Opiniones 7 días: ${b.reviews_7d} (${b.five_7d} de 5 estrellas) · Reportadas: ${b.reported}</span><br>
-    <button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button></div>`).join('') +
-    a.reported.map(r => `<div class="card"><b>${esc(r.business)}</b> <span class="badge bad">${r.count} reporte${r.count > 1 ? 's' : ''}</span><div class="stars">${starsTxt(r.stars)}</div><p>${esc(r.comment) || '<i>Sin comentario</i>'}</p><p class="small">${esc(r.author || 'Cliente')} · Motivo: ${esc(r.reason || '-')}</p>
-    <button class="btn sm red" data-act="adm-hide" data-id="${r.id}" data-h="1">Ocultar opinión</button><button class="btn sm line" data-act="adm-hide" data-id="${r.id}" data-h="0">Descartar reporte</button></div>`).join('');
-}
 function tabAdmin() {
   return `<h1>Administrador</h1>
   <form data-form="admin-new"><div class="card"><h3>Dar de alta un cliente</h3>
@@ -485,7 +491,7 @@ function tabAdmin() {
     <div class="row"><div><label for="a3">Plan</label><select id="a3" name="plan"><option value="basico">Básico</option><option value="pro">Pro</option></select></div><div><label for="a4">Días de acceso</label><input id="a4" name="days" type="number" value="30" min="0"></div></div>
     <button class="btn gold" type="submit">Crear</button></div></form>
   <p class="small">Después, el cliente crea su cuenta con ese mismo mail y entra a su panel.</p>
-  ${adminAlerts()}
+  
   <h2>Clientes (${S.adminRows.length})</h2>
   ${S.adminRows.map(b => { const d = daysLeft(b.access_until); return `<div class="card"><b>${esc(b.name)}</b> <span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span><br><span class="small">${esc(b.owner_email)}${b.owner_id ? ' · cuenta creada' : ' · aún no creó su cuenta'}</span><br>
     <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + ' días'}</span><br>
@@ -503,18 +509,16 @@ const photoCompress = file => new Promise((res, rej) => {
   img.onerror = () => rej(new Error('La foto no es válida'));
   img.src = u;
 });
-const refresh = async () => { await reloadBiz(); if (S.admin && (S.tab === 'admin' || S.tab === 'reportes')) await loadAdmin(); renderPanel(); };
+const refresh = async () => { await reloadBiz(); if (S.admin && S.tab === 'admin') await loadAdmin(); renderPanel(); };
 const fail = e => toast((e && e.message) || 'Algo salió mal', true);
 
 const actions = {
   star(b) { opStars = +b.dataset.v; document.querySelectorAll('#sp button').forEach((x, i) => x.classList.toggle('on', i < opStars)); },
   'auth-mode'(b) { viewAuth(b.dataset.m); },
   logout: async () => { await sb.auth.signOut(); S.biz = null; viewAuth(); },
-  tab: async b => { S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin' || S.tab === 'reportes') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
+  tab: async b => { S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
   sub(b) { S.sub = b.dataset.s; renderPanel(); },
   copy(b) { copyText(b.dataset.v); },
-  report: async b => { const why = window.prompt('¿Por qué creés que es falsa? (opcional)'); if (why === null) return; const { error } = await pub('report_review', { p_review: b.dataset.id, p_reason: why || '' }); if (error) return toast('No se pudo enviar', true); b.disabled = true; b.textContent = 'Reportada, gracias'; },
-  'adm-hide': async b => { const { error } = await sb.rpc('admin_set_review_hidden', { p_id: b.dataset.id, p_hidden: b.dataset.h === '1' }); if (error) return fail(error); toast(b.dataset.h === '1' ? 'Opinión oculta' : 'Reporte descartado'); await refresh(); },
   'track-wa'(b) { pub('track_event', { p_slug: b.dataset.slug, p_kind: 'whatsapp' }); },
   'pick-biz': async b => { S.biz = S.list.find(x => x.id === b.value); await loadBiz(); renderPanel(); },
   'add-row'() { document.getElementById('svcs').insertAdjacentHTML('beforeend', svcRow()); },
