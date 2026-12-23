@@ -238,7 +238,7 @@ async function viewApp() {
   if (!S.biz || !S.list.concat(S.biz).some(b => b.id === S.biz.id)) S.biz = S.list[0] || null;
   if (S.biz) { S.biz = S.list.find(b => b.id === S.biz.id) || S.biz; await loadBiz(); }
   if (!S.biz && S.admin) S.tab = 'admin';
-  if (S.tab === 'admin' && S.admin) await loadAdmin();
+  if ((S.tab === 'admin' || S.tab === 'reportes') && S.admin) await loadAdmin();
   renderPanel();
 }
 async function reloadBiz() {
@@ -269,20 +269,23 @@ const publicUrl = () => base() + '#/p/' + S.biz.slug;
 
 function renderPanel() {
   const b = S.biz;
-  const tabs = [['inicio', 'Inicio'], ['pagina', 'Mi página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
-  if (S.admin) tabs.push(['admin', 'Admin']);
+  if (S.admin && S.adminMode === undefined) S.adminMode = true;
+  const am = S.admin && S.adminMode;
+  if (am && S.tab !== 'admin' && S.tab !== 'reportes') S.tab = 'admin';
+  const tabs = am ? [['admin', 'Clientes'], ['reportes', 'Reportes']] : [['inicio', 'Inicio'], ['pagina', 'Mi página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
   let body = '';
-  if (!b && S.tab !== 'admin') {
+  if (am) {
+    body = S.tab === 'reportes' ? '<h1>Reportes</h1>' + adminAlerts() : tabAdmin();
+  } else if (!b) {
     body = `<div class="card"><h1>Todavía no tenés acceso</h1><p>Pedile a quien te armó la página que cargue tu mail <b>${esc(S.user.email)}</b> en el sistema. Después volvé a ingresar.</p></div>`;
-  } else if (S.tab === 'admin') body = tabAdmin();
-  else {
+  } else {
     const d = daysLeft(b.access_until), dead = d < 0 || !b.active;
     const cls = dead ? 'bad' : d <= 7 ? 'warn' : 'ok';
     const txt = !b.active ? '<b>Cuenta pausada</b><br>Tu página no se muestra. Hablá con quien te la armó.' : d < 0 ? '<b>Acceso vencido</b><br>Tu página está pausada y no podés hacer cambios. Renovala para volver a activarla.' : d === 0 ? '<b>Hoy es tu último día de acceso</b>' : `<b>${d}</b> ${d === 1 ? 'día' : 'días'} de acceso restantes <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
     body = `<div class="days ${cls}" role="status">${txt}</div>` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
   }
-  app.innerHTML = `<div class="top"><div class="in"><span class="logo">★ CreceMarca</span><span>${b ? esc(b.name) : ''} ${b ? `<span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span>` : ''}</span></div></div>
-  <div class="wrap">${S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
+  app.innerHTML = `<div class="top"><div class="in"><span class="logo">★ CreceMarca</span><span>${am ? '<span class="badge pro">ADMIN</span>' : b ? esc(b.name) + ' <span class="badge ' + (b.plan === 'pro' ? 'pro' : '') + '">' + (b.plan === 'pro' ? 'PRO' : 'BÁSICO') + '</span>' : ''}</span></div></div>
+  <div class="wrap">${S.admin && !am ? '<button class="btn sm gold" data-act="adm-back">← Volver a Admin</button>' : ''}${!am && S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
   <button class="btn sm line" data-act="logout">Salir</button> <span class="small">${esc(S.user.email)}</span></div>
   <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></nav>`;
 }
@@ -431,14 +434,14 @@ const photoCompress = file => new Promise((res, rej) => {
   img.onerror = () => rej(new Error('La foto no es válida'));
   img.src = u;
 });
-const refresh = async () => { await reloadBiz(); if (S.admin && S.tab === 'admin') await loadAdmin(); renderPanel(); };
+const refresh = async () => { await reloadBiz(); if (S.admin && (S.tab === 'admin' || S.tab === 'reportes')) await loadAdmin(); renderPanel(); };
 const fail = e => toast((e && e.message) || 'Algo salió mal', true);
 
 const actions = {
   star(b) { opStars = +b.dataset.v; document.querySelectorAll('#sp button').forEach((x, i) => x.classList.toggle('on', i < opStars)); },
   'auth-mode'(b) { viewAuth(b.dataset.m); },
   logout: async () => { await sb.auth.signOut(); S.biz = null; viewAuth(); },
-  tab: async b => { S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
+  tab: async b => { S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin' || S.tab === 'reportes') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
   sub(b) { S.sub = b.dataset.s; renderPanel(); },
   copy(b) { copyText(b.dataset.v); },
   report: async b => { const why = window.prompt('¿Por qué creés que es falsa? (opcional)'); if (why === null) return; const { error } = await pub('report_review', { p_review: b.dataset.id, p_reason: why || '' }); if (error) return toast('No se pudo enviar', true); b.disabled = true; b.textContent = 'Reportada, gracias'; },
@@ -454,7 +457,8 @@ const actions = {
   'adm-days': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: null, p_add_days: +b.dataset.n, p_active: null }); if (error) return fail(error); toast('Días sumados'); await refresh(); },
   'adm-plan': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: b.dataset.p, p_add_days: 0, p_active: null }); if (error) return fail(error); toast('Plan cambiado'); await refresh(); },
   'adm-active': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: null, p_add_days: 0, p_active: b.dataset.a === '1' }); if (error) return fail(error); await refresh(); },
-  'adm-open': async b => { S.biz = S.adminRows.find(x => x.id === b.dataset.id); await loadBiz(); S.tab = 'inicio'; renderPanel(); window.scrollTo(0, 0); }
+  'adm-open': async b => { S.biz = S.adminRows.find(x => x.id === b.dataset.id); S.adminMode = false; await loadBiz(); S.tab = 'inicio'; renderPanel(); window.scrollTo(0, 0); },
+  'adm-back': async () => { S.adminMode = true; S.tab = 'admin'; await loadAdmin(); renderPanel(); window.scrollTo(0, 0); }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
