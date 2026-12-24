@@ -136,8 +136,15 @@ input,textarea,select{border-width:1.5px;border-radius:10px}
 .cli-mail{margin:6px 0 10px;font-size:.9em;color:#52616f;overflow-wrap:anywhere}
 .cli h4{margin:18px 0 8px;padding-top:14px;border-top:1px solid #dde3ea;font-size:.75em;letter-spacing:.08em;text-transform:uppercase;color:#52616f}
 .cli .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cli .acts.uno{grid-template-columns:1fr}
 .cli .acts.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cli .acts .btn{width:100%;margin:0;min-width:0;min-height:48px;padding:8px 6px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2;box-sizing:border-box}
+h2{color:var(--pri);border-left:5px solid var(--gold);padding-left:10px}
+h3{color:var(--pri)}
+.cli h4{font-size:.8em;font-weight:800}
+.cli h4::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:currentColor;margin-right:8px}
+.cli .acts.tres{margin-bottom:10px}
+.cli h4.s1{color:#14466e}.cli h4.s2{color:#8a5a00}.cli h4.s3{color:#0f6b66}
 </style>
 </head>
 <body>
@@ -419,9 +426,10 @@ function tabInicio() {
     <div class="num"><b>${avg}</b><span class="stars" aria-hidden="true">${starsTxt(r.length ? Math.round(r.reduce((a, x) => a + x.stars, 0) / r.length) : 0)}</span></div>
     <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div><div><b>${pend}</b><span>Links sin usar</span></div></div></div>
   <button class="btn gold" data-act="tab" data-t="links">+ Pedir una opinión</button>
-  <h2>Tu página</h2>
-  <div class="card"><div class="url">${esc(publicUrl())}</div>
-  <div class="two-btn"><button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver página</a></div></div>
+  <h2>Compartí tu perfil</h2>
+  <div class="card"><p>Mandá este link a tus clientes para que vean tus trabajos, opiniones y contacto.</p><div class="url">${esc(publicUrl())}</div>
+  <a class="btn green" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Te comparto el perfil de ' + S.biz.name + ' con trabajos y opiniones: ' + publicUrl())}">Compartir por WhatsApp</a>
+  <div class="two-btn"><button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver mi perfil</a></div></div>
   ${kitSection()}
   <h2>Últimas opiniones</h2>
   ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Generá un link después de tu próximo trabajo.</p>'}`;
@@ -669,11 +677,11 @@ function tabAdmin() {
     <div class="acts tres">${b.owner_id || (S.accounts || []).some(a => a.email.toLowerCase() === (b.owner_email || '').toLowerCase()) ? `<button class="btn sm line" data-act="adm-pass" data-mail="${esc(b.owner_email)}">Cambiar clave</button>` : ''}<button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button><button class="btn sm red" data-act="adm-del" data-id="${b.id}">Borrar</button></div>
     ${newPassCard(b.owner_email)}
     <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + (d === 1 ? ' día' : ' días')}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}
-    <h4>Acceso</h4>
-    <div class="acts ${trial ? 'tres' : ''}"><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="90">+90 días</button>${trial ? `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">3 días gratis</button>` : ''}</div>
-    <h4>Kit de promoción</h4>
+    <h4 class="s1">Acceso</h4>
+    <div class="acts ${trial ? '' : 'uno'}"><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button>${trial ? `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">3 días gratis</button>` : ''}</div>
+    <h4 class="s2">Kit de promoción</h4>
     <div class="acts"><button class="btn sm line" data-act="adm-kit" data-id="${b.id}">Crear kit</button><button class="btn sm ${b.kit_enabled ? 'red' : 'gold'}" data-act="adm-kit-on" data-id="${b.id}" data-on="${b.kit_enabled ? 0 : 1}">${b.kit_enabled ? 'Quitar kit' : 'Habilitar kit'}</button></div>
-    <h4>Cuenta</h4>
+    <h4 class="s3">Cuenta</h4>
     <div class="acts"><button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button><button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link</button><button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button></div></div>`; }).join('')}
   ${otherUsers()}`;
 }
