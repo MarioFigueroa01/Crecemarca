@@ -246,7 +246,7 @@ async function viewPublic(slug) {
       ${data.address ? `<a class="btn map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address + ' ' + data.zone)}">Ver en el mapa</a>` : ''}
     </div>
     ${data.whatsapp ? `<a class="btn green" target="_blank" rel="noopener" data-act="track-wa" data-slug="${esc(slug)}" href="${wa(data.whatsapp, 'Hola, vi tu página y quería hacerte una consulta.')}">Escribir por WhatsApp</a>` : ''}
-    <p class="center small">Hecho con CreceMarca</p>
+    <p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p>
   </div>`;
 }
 
@@ -287,20 +287,31 @@ function viewAuth(mode = 'login', msg = '') {
     <h1>${mode === 'login' ? 'Ingresá a tu panel' : mode === 'signup' ? 'Crear mi cuenta' : 'Recuperar mi clave'}</h1>
     ${msg ? `<div class="card"><b>${esc(msg)}</b></div>` : ''}
     <form data-form="auth" data-mode="${mode}">
+      ${mode === 'signup' ? '<label for="bn">Nombre de tu negocio</label><input id="bn" name="business" maxlength="80" autocomplete="organization" required>' : ''}
       <label for="e">Mail</label><input id="e" name="email" type="email" autocomplete="username" value="${esc(mail)}" required>
       ${mode !== 'reset' ? `<label for="p">Clave</label><input id="p" name="password" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required>` : ''}
       ${mode === 'login' ? '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="remember" style="width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0" checked> Recordar mi usuario</label>' : ''}
       <button class="btn" type="submit">${mode === 'login' ? 'Ingresar' : mode === 'signup' ? 'Crear cuenta' : 'Enviarme el mail'}</button>
     </form>
-    ${mode === 'login' ? `<button class="btn line" data-act="auth-mode" data-m="signup">Crear mi cuenta</button><button class="btn sm line" data-act="auth-mode" data-m="reset">Olvidé mi clave</button>` : `<button class="btn line" data-act="auth-mode" data-m="login">Volver a ingresar</button>`}
+    ${mode === 'login' ? `<button class="btn line" data-act="auth-mode" data-m="signup">Crear mi cuenta</button><p class="small center">¿Olvidaste tu clave? <a target="_blank" rel="noopener" href="${wa('543854135932','Hola, olvidé mi clave de CreceMarca. Mi mail es: ')}">Pedí una nueva por WhatsApp</a></p>` : `<button class="btn line" data-act="auth-mode" data-m="login">Volver a ingresar</button>`}
     ${mode === 'signup' ? '<p class="small"><b>Condiciones:</b> las opiniones deben ser de trabajos reales. Si se detectan reseñas falsas, se ocultan y la cuenta se pausa sin devolución.</p>' : ''}
-    <p class="small">Si te dieron acceso, creá tu cuenta con el mismo mail que le pasaste a quien armó tu página.</p>
+    <p class="small">Creá tu cuenta con tu mail y una clave. Después te damos el alta y ya podés entrar.</p>
+    <p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p>
   </div>`;
 }
 function viewNewPassword() {
   app.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Elegí tu nueva clave</h1>
   <form data-form="newpw"><label for="p">Nueva clave</label><input id="p" name="password" type="password" minlength="6" required autocomplete="new-password"><button class="btn" type="submit">Guardar clave</button></form>
   <button class="btn line" data-act="logout">Volver a ingresar</button></div>`;
+}
+
+function viewPending() {
+  app.innerHTML = `<div class="wrap center" style="padding-top:40px"><h1>Tu cuenta está creada</h1>
+  <p class="mute">Falta que te demos el alta. Avisanos y la activamos.</p>
+  <p><b>${esc(S.user.email)}</b></p>
+  <a class="btn green" target="_blank" rel="noopener" href="${wa('543854135932', 'Hola, me registré en CreceMarca y quiero el alta. Mi mail es ' + S.user.email)}">Avisar por WhatsApp</a>
+  <button class="btn line" data-act="logout">Salir</button>
+  <p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p></div>`;
 }
 
 /* ---------- App (panel) ---------- */
@@ -318,6 +329,7 @@ async function viewApp() {
   const { data: list, error } = await sb.rpc('claim_my_businesses');
   if (error) toast(error.message, true);
   S.list = list || [];
+  if (!S.admin && !S.list.length) { const { data: ok } = await sb.rpc('is_approved'); if (!ok) return viewPending(); }
   if (!S.biz || !S.list.concat(S.biz).some(b => b.id === S.biz.id)) S.biz = S.list[0] || null;
   if (S.biz) { S.biz = S.list.find(b => b.id === S.biz.id) || S.biz; await loadBiz(); }
   if (!S.biz && S.admin) S.tab = 'admin';
@@ -345,6 +357,9 @@ async function loadAdmin() {
   const { data, error } = await sb.rpc('admin_list_businesses');
   if (error) toast(error.message, true);
   S.adminRows = data || [];
+  const acc = await sb.rpc('admin_list_accounts');
+  if (acc.error) toast(acc.error.message, true);
+  S.accounts = acc.data || [];
 }
 const isOwner = () => S.admin || (S.biz && S.biz.owner_id === S.user.id);
 const publicUrl = () => base() + '#/p/' + S.biz.slug;
@@ -380,7 +395,7 @@ function renderPanel() {
   const title = am ? 'Administrador' : b ? b.name : 'Mi panel';
   app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
   <div class="wrap">${S.admin && !am ? '<button class="btn sm gold" data-act="adm-back">← Volver a Admin</button>' : ''}${!am && S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
-  <p class="small center">${esc(S.user.email)}</p></div>
+  <p class="small center">${esc(S.user.email)}</p><p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p></div>
   <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div></nav>`;
 }
 const writable = () => S.biz && S.biz.active && daysLeft(S.biz.access_until) >= 0 || S.admin;
@@ -610,27 +625,57 @@ function viewKit() {
   ${kitCards(S.kit.imgs)}`;
 }
 
+function otherUsers() {
+  const mails = S.adminRows.map(b => (b.owner_email || '').toLowerCase());
+  const list = (S.accounts || []).filter(a => a.approved && !mails.includes(a.email.toLowerCase())); if (!list.length) return '';
+  return `<h2>Usuarios sin negocio (${list.length})</h2>` + list.map(a => `<div class="card cli"><p class="cli-mail"><b>${esc(a.email)}</b></p>
+    <div class="acts"><button class="btn sm line" data-act="adm-pass" data-mail="${esc(a.email)}">Cambiar clave</button><button class="btn sm red" data-act="adm-del-user" data-id="${a.user_id}" data-mail="${esc(a.email)}">Borrar usuario</button></div>${newPassCard(a.email)}</div>`).join('');
+}
+function newPassCard(mail) {
+  const p = S.newPass; if (!p || p.mail !== mail) return '';
+  const msg = 'Tu clave nueva de CreceMarca es: ' + p.pass + '\nIngresá en ' + base() + ' con tu mail ' + p.mail;
+  return `<div class="card" id="np"><h3>Clave cambiada</h3><p>${esc(p.mail)}<br>Clave nueva: <b>${esc(p.pass)}</b></p>
+  <p class="small">Anotala o mandala ahora: no se vuelve a mostrar.</p>
+  <button class="btn sm" data-act="copy" data-v="${esc(msg)}">Copiar mensaje</button>
+  <a class="btn sm green" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Mandar por WhatsApp</a>
+  <button class="btn sm line" data-act="pass-close">Listo</button></div>`;
+}
+function pendingCards() {
+  const list = (S.accounts || []).filter(a => !a.approved); if (!list.length) return '';
+  return `<h2>Esperando el alta (${list.length})</h2>` + list.map(a => {
+    const has = S.adminRows.some(b => (b.owner_email || '').toLowerCase() === a.email.toLowerCase());
+    return `<form data-form="approve" data-id="${a.user_id}"><div class="card"><p class="cli-mail"><b>${esc(a.email)}</b><br>Se registró el ${fmtDate(a.created_at)}</p>
+    ${has ? '<p class="small">Ya tiene un negocio cargado con este mail.</p>' : `<label>Nombre del negocio</label><input name="name" value="${esc(a.business_name)}" placeholder="Vacío si es un empleado">
+    <div class="row"><div><label>Plan</label><select name="plan"><option value="basico">Básico</option><option value="pro">Pro</option></select></div><div><label>Días</label><input name="days" type="number" value="30" min="0"></div></div>`}
+    <button class="btn gold" type="submit">Dar de alta</button>
+    <button class="btn sm red" type="button" data-act="adm-reject" data-id="${a.user_id}">Borrar</button></div></form>`; }).join('');
+}
+
 function tabAdmin() {
   if (S.kit) return viewKit();
   return `<h1>Administrador</h1>
-  <form data-form="admin-new"><div class="card"><h3>Dar de alta un cliente</h3>
+  <details class="card"><summary><b>+ Crear un cliente a mano</b></summary><form data-form="admin-new">
     <label for="a1">Mail del cliente</label><input id="a1" name="email" type="email" required>
     <label for="a2">Nombre del negocio</label><input id="a2" name="name" required>
     <div class="row"><div><label for="a3">Plan</label><select id="a3" name="plan"><option value="basico">Básico</option><option value="pro">Pro</option></select></div><div><label for="a4">Días de acceso</label><input id="a4" name="days" type="number" value="30" min="0"></div></div>
-    <button class="btn gold" type="submit">Crear</button></div></form>
-  <p class="small">Después, el cliente crea su cuenta con ese mismo mail y entra a su panel.</p>
+    <button class="btn gold" type="submit">Crear</button></form></details>
+  <p class="small">El cliente crea su cuenta con su mail y clave; después le das el alta acá abajo.</p>
+  ${pendingCards()}
   
   <h2>Clientes (${S.adminRows.length})</h2>
   ${S.adminRows.map(b => { const d = daysLeft(b.access_until), trial = !b.trial_started_at; return `<div class="card cli">
     <div class="cli-top"><b>${esc(b.name)}</b><span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span></div>
     <p class="cli-mail">${esc(b.owner_email)}<br>${b.owner_id ? 'Cuenta creada' : 'Aún no creó su cuenta'}</p>
+    <div class="acts tres">${b.owner_id || (S.accounts || []).some(a => a.email.toLowerCase() === (b.owner_email || '').toLowerCase()) ? `<button class="btn sm line" data-act="adm-pass" data-mail="${esc(b.owner_email)}">Cambiar clave</button>` : ''}<button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button><button class="btn sm red" data-act="adm-del" data-id="${b.id}">Borrar</button></div>
+    ${newPassCard(b.owner_email)}
     <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + (d === 1 ? ' día' : ' días')}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}
     <h4>Acceso</h4>
     <div class="acts ${trial ? 'tres' : ''}"><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="90">+90 días</button>${trial ? `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">3 días gratis</button>` : ''}</div>
     <h4>Kit de promoción</h4>
     <div class="acts"><button class="btn sm line" data-act="adm-kit" data-id="${b.id}">Crear kit</button><button class="btn sm ${b.kit_enabled ? 'red' : 'gold'}" data-act="adm-kit-on" data-id="${b.id}" data-on="${b.kit_enabled ? 0 : 1}">${b.kit_enabled ? 'Quitar kit' : 'Habilitar kit'}</button></div>
     <h4>Cuenta</h4>
-    <div class="acts"><button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button><button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link</button><button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button><button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button></div></div>`; }).join('')}`;
+    <div class="acts"><button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button><button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link</button><button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button></div></div>`; }).join('')}
+  ${otherUsers()}`;
 }
 
 /* ---------- Actions ---------- */
@@ -646,8 +691,29 @@ const fail = e => toast((e && e.message) || 'Algo salió mal', true);
 const actions = {
   star(b) { opStars = +b.dataset.v; document.querySelectorAll('#sp button').forEach((x, i) => x.classList.toggle('on', i < opStars)); },
   'auth-mode'(b) { viewAuth(b.dataset.m); },
-  logout: async () => { S.kit = null; S.pwRecovery = false; history.replaceState(null, '', base()); await sb.auth.signOut(); S.biz = null; viewAuth(); },
-  tab: async b => { S.kit = null; S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
+  'adm-pass': async b => {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789', sug = [...crypto.getRandomValues(new Uint8Array(10))].map(x => abc[x % abc.length]).join('');
+    const pass = prompt('Clave nueva para ' + b.dataset.mail + ' (8 caracteres o más):', sug); if (!pass) return;
+    const { error } = await sb.rpc('admin_set_password', { p_email: b.dataset.mail, p_password: pass });
+    if (error) return fail(error);
+    S.newPass = { mail: b.dataset.mail, pass }; renderPanel(); const n = document.getElementById('np'); if (n) n.scrollIntoView({ block: 'center' });
+  },
+  'pass-close'() { S.newPass = null; renderPanel(); },
+  'adm-del': async b => {
+    const biz = S.adminRows.find(x => x.id === b.dataset.id); if (!biz) return;
+    if (!confirm('¿Borrar "' + biz.name + '"? Se borran su cuenta, su página, fotos y opiniones. No se puede deshacer.')) return;
+    const { data: fotos, error: e1 } = await sb.from('photos').select('path').eq('business_id', biz.id);
+    if (e1) return fail(e1);
+    if (fotos && fotos.length) { const r = await sb.storage.from('photos').remove(fotos.map(f => f.path)); if (r.error) return fail(r.error); }
+    const { error } = await sb.rpc('admin_delete_business', { p_id: biz.id });
+    if (error) return fail(error);
+    S.list = S.list.filter(x => x.id !== biz.id); if (S.biz && S.biz.id === biz.id) S.biz = null;
+    toast('Cliente borrado'); await loadAdmin(); renderPanel();
+  },
+  'adm-del-user': async b => { if (!confirm('¿Borrar el usuario ' + b.dataset.mail + '? No se puede deshacer.')) return; const { error } = await sb.rpc('admin_delete_user', { p_user: b.dataset.id }); if (error) return fail(error); toast('Usuario borrado'); await refresh(); },
+  'adm-reject': async b => { if (!confirm('¿Borrar esta cuenta?')) return; const { error } = await sb.rpc('admin_reject', { p_user: b.dataset.id }); if (error) return fail(error); await refresh(); },
+  logout: async () => { S.kit = null; S.newPass = null; S.pwRecovery = false; history.replaceState(null, '', base()); await sb.auth.signOut(); S.biz = null; viewAuth(); },
+  tab: async b => { S.kit = null; S.newPass = null; S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
   sub(b) { S.sub = b.dataset.s; renderPanel(); },
   copy(b) { copyText(b.dataset.v); },
   'track-wa'(b) { pub('track_event', { p_slug: b.dataset.slug, p_kind: 'whatsapp' }); },
@@ -709,10 +775,10 @@ const forms = {
       return viewApp();
     }
     if (mode === 'signup') {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: base() } });
-      if (error) return viewAuth('signup', error.message);
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: base(), data: { business_name: (fd.get('business') || '').trim() } } });
+      if (error) return viewAuth('signup', error.message === 'User already registered' ? 'Ese mail ya tiene cuenta. Volvé a ingresar.' : error.message);
       if (data.session) return viewApp();
-      return viewAuth('login', 'Te enviamos un mail. Confirmalo y después ingresá.');
+      return viewAuth('login', 'Cuenta creada. Ingresá con tu mail y tu clave.');
     }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: base() });
     viewAuth('login', error ? error.message : 'Si el mail existe, te enviamos un link para elegir una clave nueva.');
@@ -763,6 +829,10 @@ const forms = {
   async member(fd) {
     const { error } = await sb.from('members').insert({ business_id: S.biz.id, email: fd.get('email').trim().toLowerCase(), name: fd.get('name') || '' });
     if (error) return fail(error); toast('Empleado agregado'); await refresh();
+  },
+  async approve(fd, f) {
+    const { error } = await sb.rpc('admin_approve', { p_user: f.dataset.id, p_name: fd.get('name') || '', p_plan: fd.get('plan') || 'basico', p_days: +fd.get('days') || 0 });
+    if (error) return fail(error); toast('Cliente dado de alta'); await refresh();
   },
   async 'admin-new'(fd) {
     const { error } = await sb.rpc('admin_create_business', { p_email: fd.get('email'), p_name: fd.get('name'), p_plan: fd.get('plan'), p_days: +fd.get('days') || 0 });
