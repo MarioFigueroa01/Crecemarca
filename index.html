@@ -131,6 +131,13 @@ input,textarea,select{border-width:1.5px;border-radius:10px}
 .crow b{display:block;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
 .btn.map{margin-top:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cli-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cli-top b{font-size:1.2em;line-height:1.3}
+.cli-mail{margin:6px 0 10px;font-size:.9em;color:#52616f;overflow-wrap:anywhere}
+.cli h4{margin:18px 0 8px;padding-top:14px;border-top:1px solid #dde3ea;font-size:.75em;letter-spacing:.08em;text-transform:uppercase;color:#52616f}
+.cli .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cli .acts.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cli .acts .btn{width:100%;margin:0;min-width:0;min-height:48px;padding:8px 6px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -614,16 +621,16 @@ function tabAdmin() {
   <p class="small">Después, el cliente crea su cuenta con ese mismo mail y entra a su panel.</p>
   
   <h2>Clientes (${S.adminRows.length})</h2>
-  ${S.adminRows.map(b => { const d = daysLeft(b.access_until); return `<div class="card"><b>${esc(b.name)}</b> <span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}<br><span class="small">${esc(b.owner_email)}${b.owner_id ? ' · cuenta creada' : ' · aún no creó su cuenta'}</span><br>
-    <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + ' días'}</span><br>
-    <button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="90">+90 días</button>
-    <button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button>
-    <button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button>
-    <button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button>
-    ${b.trial_started_at ? '' : `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">Dar 3 días gratis</button>`}
-    <button class="btn sm gold" data-act="adm-kit" data-id="${b.id}">Crear kit</button>
-    <button class="btn sm ${b.kit_enabled ? 'red' : 'line'}" data-act="adm-kit-on" data-id="${b.id}" data-on="${b.kit_enabled ? 0 : 1}">${b.kit_enabled ? 'Quitar kit al cliente' : 'Habilitar kit (ya pagó)'}</button>
-    <button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link público</button></div>`; }).join('')}`;
+  ${S.adminRows.map(b => { const d = daysLeft(b.access_until), trial = !b.trial_started_at; return `<div class="card cli">
+    <div class="cli-top"><b>${esc(b.name)}</b><span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span></div>
+    <p class="cli-mail">${esc(b.owner_email)}<br>${b.owner_id ? 'Cuenta creada' : 'Aún no creó su cuenta'}</p>
+    <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + (d === 1 ? ' día' : ' días')}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}
+    <h4>Acceso</h4>
+    <div class="acts ${trial ? 'tres' : ''}"><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="90">+90 días</button>${trial ? `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">3 días gratis</button>` : ''}</div>
+    <h4>Kit de promoción</h4>
+    <div class="acts"><button class="btn sm line" data-act="adm-kit" data-id="${b.id}">Crear kit</button><button class="btn sm ${b.kit_enabled ? 'red' : 'gold'}" data-act="adm-kit-on" data-id="${b.id}" data-on="${b.kit_enabled ? 0 : 1}">${b.kit_enabled ? 'Quitar kit' : 'Habilitar kit'}</button></div>
+    <h4>Cuenta</h4>
+    <div class="acts"><button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button><button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link</button><button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button><button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button></div></div>`; }).join('')}`;
 }
 
 /* ---------- Actions ---------- */
