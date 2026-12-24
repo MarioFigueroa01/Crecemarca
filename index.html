@@ -151,7 +151,7 @@ let linkError = /[#&]error(_code)?=/.test(AUTH_HASH);
 async function loadSB() {
   if (sb) return sb;
   if (!window.supabase) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'; t.onload = ok; t.onerror = no; document.head.appendChild(t); });
-  sb = supabase.createClient(SB_URL, SB_KEY);
+  sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
   sb.auth.onAuthStateChange((ev) => {
     if (ev === 'PASSWORD_RECOVERY') { S.pwRecovery = true; viewNewPassword(); }
     if (ev === 'SIGNED_OUT') { S.user = null; S.biz = null; if (!/^#\/(p|o)\//.test(location.hash)) viewAuth(); }
@@ -274,13 +274,15 @@ function thanks(google) {
 
 /* ---------- Auth ---------- */
 function viewAuth(mode = 'login', msg = '') {
+  let mail = ''; try { mail = localStorage.getItem('cm_mail') || ''; } catch (e) {}
   app.innerHTML = `<div class="wrap" style="padding-top:40px">
     <p class="logo" style="color:#b87900;font-size:24px">★ CreceMarca</p>
     <h1>${mode === 'login' ? 'Ingresá a tu panel' : mode === 'signup' ? 'Crear mi cuenta' : 'Recuperar mi clave'}</h1>
     ${msg ? `<div class="card"><b>${esc(msg)}</b></div>` : ''}
     <form data-form="auth" data-mode="${mode}">
-      <label for="e">Mail</label><input id="e" name="email" type="email" autocomplete="email" required>
+      <label for="e">Mail</label><input id="e" name="email" type="email" autocomplete="username" value="${esc(mail)}" required>
       ${mode !== 'reset' ? `<label for="p">Clave</label><input id="p" name="password" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required>` : ''}
+      ${mode === 'login' ? '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="remember" style="width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0" checked> Recordar mi usuario</label>' : ''}
       <button class="btn" type="submit">${mode === 'login' ? 'Ingresar' : mode === 'signup' ? 'Crear cuenta' : 'Enviarme el mail'}</button>
     </form>
     ${mode === 'login' ? `<button class="btn line" data-act="auth-mode" data-m="signup">Crear mi cuenta</button><button class="btn sm line" data-act="auth-mode" data-m="reset">Olvidé mi clave</button>` : `<button class="btn line" data-act="auth-mode" data-m="login">Volver a ingresar</button>`}
@@ -290,7 +292,8 @@ function viewAuth(mode = 'login', msg = '') {
 }
 function viewNewPassword() {
   app.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Elegí tu nueva clave</h1>
-  <form data-form="newpw"><label for="p">Nueva clave</label><input id="p" name="password" type="password" minlength="6" required autocomplete="new-password"><button class="btn" type="submit">Guardar clave</button></form></div>`;
+  <form data-form="newpw"><label for="p">Nueva clave</label><input id="p" name="password" type="password" minlength="6" required autocomplete="new-password"><button class="btn" type="submit">Guardar clave</button></form>
+  <button class="btn line" data-act="logout">Volver a ingresar</button></div>`;
 }
 
 /* ---------- App (panel) ---------- */
@@ -363,7 +366,9 @@ function renderPanel() {
     const d = daysLeft(b.access_until), dead = d < 0 || !b.active;
     const cls = dead ? 'bad' : d <= 7 ? 'warn' : 'ok';
     const txt = !b.active ? '<b>Cuenta pausada</b><br>Tu página no se muestra. Hablá con quien te la armó.' : d < 0 ? '<b>Acceso vencido</b><br>Tu página está pausada y no podés hacer cambios. Renovala para volver a activarla.' : d === 0 ? '<b>Hoy es tu último día de acceso</b>' : `<b>${d}</b> ${d === 1 ? 'día' : 'días'} de acceso restantes <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
-    body = `<div class="days ${cls}" role="status"><div>${txt}</div></div>` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
+    const hire = b.is_trial ? `<a class="btn gold" target="_blank" rel="noopener" href="${esc('https://wa.me/543854135932?text=' + encodeURIComponent('Hola, quiero contratar CreceMarca para ' + b.name))}">Contratar por WhatsApp</a>` : '';
+    const trialTxt = !b.active ? txt : d < 0 ? '<b>Terminó tu prueba gratis</b><br>Tu página está pausada. Contratá un plan para volver a activarla.' : d === 0 ? '<b>Hoy termina tu prueba gratis</b>' : `<b>Prueba gratis:</b> ${d === 1 ? 'queda 1 día' : 'quedan ' + d + ' días'} <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
+    body = `<div class="days ${cls}" role="status"><div>${b.is_trial ? trialTxt : txt}</div></div>${hire}` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
   }
   const title = am ? 'Administrador' : b ? b.name : 'Mi panel';
   app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
@@ -373,6 +378,16 @@ function renderPanel() {
 }
 const writable = () => S.biz && S.biz.active && daysLeft(S.biz.access_until) >= 0 || S.admin;
 
+const kitCards = imgs => imgs.map(i => `<div class="card"><h3>${i.title}</h3><img src="${i.src}" alt="${i.title}" style="width:100%;height:auto;border-radius:10px"><a class="btn" download="${esc(i.file)}" href="${i.src}">Descargar</a></div>`).join('');
+function kitSection() {
+  if (S.biz.kit_enabled) return `<h2>Tu kit de promoción</h2>` + (S.kit && S.kit.id === S.biz.id ? kitCards(S.kit.imgs) : `<div class="card"><p>Tu tarjeta, tu imagen para estados y tu calco, listos para descargar.</p><button class="btn gold" data-act="my-kit">Ver mi kit</button></div>`);
+  if (S.biz.plan === 'pro') return '';
+  return `<h2>Opcional</h2>
+  <div class="card"><h3>Kit de promoción</h3>
+  <p><b>USD 50</b> o su equivalente en pesos argentinos.</p>
+  <p class="small">✓ Tarjeta personal con QR a tu página<br>✓ Imagen para estados con tu mejor opinión<br>✓ Diseño de calco o imán<br>La impresión se paga aparte.</p>
+  <a class="btn" target="_blank" rel="noopener" href="${esc('https://wa.me/543854135932?text=' + encodeURIComponent('Hola, quiero contratar el Kit de promoción para ' + S.biz.name))}">Contratar por WhatsApp</a></div>`;
+}
 function tabInicio() {
   const r = S.data.reviews, avg = r.length ? (r.reduce((a, x) => a + x.stars, 0) / r.length).toFixed(1).replace('.', ',') : '–';
   const pend = S.data.links.filter(l => !l.used).length;
@@ -385,6 +400,7 @@ function tabInicio() {
   <h2>Tu página</h2>
   <div class="card"><div class="url">${esc(publicUrl())}</div>
   <div class="two-btn"><button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver página</a></div></div>
+  ${kitSection()}
   <h2>Últimas opiniones</h2>
   ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Generá un link después de tu próximo trabajo.</p>'}`;
 }
@@ -483,7 +499,112 @@ function tabPro() {
   ${c.phone ? `<a class="btn sm green" target="_blank" rel="noopener" href="${wa(c.phone, 'Hola ' + c.name + ', te escribe ' + S.biz.name + '.')}">WhatsApp</a>` : ''}<button class="btn sm red" data-act="del-client" data-id="${c.id}">Borrar</button></div>`).join('') || '<p class="mute">Todavía no cargaste clientes.</p>'}`;
 }
 
+/* ---------- QR (modo byte, corrección M, versiones 1 a 10) ---------- */
+function qrMatrix(text) {
+  const data = new TextEncoder().encode(text), E = [[10,1],[16,1],[26,1],[18,2],[24,2],[16,4],[18,4],[22,4],[22,5],[26,5]];
+  let v = 0, total, e, n;
+  for (let i = 1; i <= 10 && !v; i++) {
+    let r = (16 * i + 128) * i + 64; if (i >= 2) { const a = Math.floor(i / 7) + 2; r -= (25 * a - 10) * a - 55; if (i >= 7) r -= 36; }
+    total = Math.floor(r / 8); [e, n] = E[i - 1];
+    if (4 + (i < 10 ? 8 : 16) + 8 * data.length <= 8 * (total - e * n)) v = i;
+  }
+  if (!v) throw new Error('El link es demasiado largo para el QR');
+  const cap = total - e * n, bits = [], put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  put(4, 4); put(data.length, v < 10 ? 8 : 16); data.forEach(x => put(x, 8));
+  put(0, Math.min(4, cap * 8 - bits.length)); put(0, (8 - bits.length % 8) % 8);
+  for (let p = 236; bits.length < cap * 8; p ^= 236 ^ 17) put(p, 8);
+  const bytes = []; for (let i = 0; i < bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const gen = new Array(e).fill(0); gen[e - 1] = 1;
+  for (let i = 0, root = 1; i < e; i++, root = mul(root, 2)) for (let j = 0; j < e; j++) { gen[j] = mul(gen[j], root); if (j + 1 < e) gen[j] ^= gen[j + 1]; }
+  const short = Math.floor(total / n) - e, long = total % n, D = [], C = [];
+  for (let b = 0, k = 0; b < n; b++) {
+    const len = short + (b >= n - long ? 1 : 0), d = bytes.slice(k, k += len), rem = new Array(e).fill(0);
+    d.forEach(x => { const f = x ^ rem.shift(); rem.push(0); gen.forEach((g, i) => rem[i] ^= mul(g, f)); });
+    D.push(d); C.push(rem);
+  }
+  const cw = [];
+  for (let i = 0; i <= short; i++) D.forEach(d => { if (i < d.length) cw.push(d[i]); });
+  for (let i = 0; i < e; i++) C.forEach(c => cw.push(c[i]));
+  const s = 17 + 4 * v, m = [...Array(s)].map(() => Array(s).fill(false)), fn = [...Array(s)].map(() => Array(s).fill(false));
+  const set = (x, y, d) => { m[y][x] = !!d; fn[y][x] = true; };
+  for (let i = 0; i < s; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  [[3, 3], [s - 4, 3], [3, s - 4]].forEach(([cx, cy]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy; if (x >= 0 && x < s && y >= 0 && y < s) set(x, y, d !== 2 && d !== 4); } });
+  const al = v === 1 ? [] : v < 7 ? [6, 4 * v + 10] : [[6,22,38],[6,24,42],[6,26,46],[6,28,50]][v - 7], L = al.length - 1;
+  al.forEach((cx, i) => al.forEach((cy, j) => { if ((i === 0 && j === 0) || (i === 0 && j === L) || (i === L && j === 0)) return; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+  let r = 0; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+  const fmt = r ^ 0x5412, f = i => (fmt >>> i) & 1;
+  for (let i = 0; i <= 5; i++) set(8, i, f(i));
+  set(8, 7, f(6)); set(8, 8, f(7)); set(7, 8, f(8));
+  for (let i = 9; i < 15; i++) set(14 - i, 8, f(i));
+  for (let i = 0; i < 8; i++) set(s - 1 - i, 8, f(i));
+  for (let i = 8; i < 15; i++) set(8, s - 15 + i, f(i));
+  set(8, s - 8, true);
+  if (v >= 7) { let q = v; for (let i = 0; i < 12; i++) q = (q << 1) ^ ((q >>> 11) * 0x1F25); const vb = (v << 12) | q; for (let i = 0; i < 18; i++) { const a = s - 11 + i % 3, b = Math.floor(i / 3), d = (vb >>> i) & 1; set(a, b, d); set(b, a, d); } }
+  let i = 0;
+  for (let right = s - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < s; vert++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? s - 1 - vert : vert;
+      if (!fn[y][x] && i < cw.length * 8) { m[y][x] = !!((cw[i >>> 3] >>> (7 - (i & 7))) & 1); i++; }
+    }
+  }
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+  return m;
+}
+
+/* ---------- Kit de promoción ---------- */
+function kitImages(b, reviews) {
+  const NAVY = '#0E1D2D', GOLD = '#FFB400', url = base() + '#/p/' + b.slug;
+  const list = reviews.filter(r => !r.hidden), avg = list.length ? list.reduce((a, r) => a + r.stars, 0) / list.length : 0;
+  const best = list.filter(r => r.allow_publish && r.stars >= 4 && (r.comment || '').trim()).sort((a, c) => c.stars - a.stars || String(c.created_at).localeCompare(String(a.created_at)))[0];
+  const phone = String(b.whatsapp || '').trim(), sub = [b.rubro, b.zone].filter(Boolean).join(' · ');
+  const make = (w, h, bg) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); return [c, g]; };
+  const font = (g, px, wt = 800) => g.font = wt + ' ' + px + 'px system-ui, Roboto, Arial, sans-serif';
+  const line = (g, t, x, y, px, color, maxw, align = 'center', wt = 800) => { font(g, px, wt); while (px > 18 && g.measureText(t).width > maxw) font(g, --px, wt); g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
+  const wrap = (g, t, x, y, px, color, maxw, lh, max) => {
+    font(g, px, 600); const out = []; let cur = '';
+    Array.from(t.replace(/\s+/g, ' ')).forEach(ch => { if (g.measureText(cur + ch).width > maxw) { const k = cur.lastIndexOf(' '); out.push(k > 0 ? cur.slice(0, k) : cur); cur = k > 0 ? cur.slice(k + 1) : ''; } cur += ch; });
+    out.push(cur); if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].slice(0, -2) + '…'; }
+    g.fillStyle = color; g.textAlign = 'center'; out.forEach((l, i) => g.fillText(l, x, y + i * lh)); return y + out.length * lh;
+  };
+  const code = (g, x, y, size) => { const m = qrMatrix(url), k = Math.floor(size / (m.length + 8)), side = k * (m.length + 8), ox = x + Math.floor((size - side) / 2), oy = y + Math.floor((size - side) / 2); g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = '#000'; m.forEach((row, j) => row.forEach((d, i) => { if (d) g.fillRect(ox + (i + 4) * k, oy + (j + 4) * k, k, k); })); };
+
+  const [card, c] = make(1050, 600, NAVY);
+  line(c, b.name, 60, 130, 64, GOLD, 560, 'left');
+  if (sub) line(c, sub, 60, 190, 34, '#CBD5E1', 560, 'left', 500);
+  if (list.length) line(c, '★ ' + avg.toFixed(1).replace('.', ',') + ' · ' + list.length + (list.length === 1 ? ' opinión' : ' opiniones'), 60, 310, 44, '#fff', 560, 'left');
+  if (phone) { line(c, 'WhatsApp', 60, 440, 30, '#CBD5E1', 560, 'left', 500); line(c, phone, 60, 510, 58, '#fff', 560, 'left'); }
+  code(c, 660, 90, 340); line(c, 'Mirá mis trabajos', 830, 490, 34, '#fff', 340);
+
+  const [story, s] = make(1080, 1920, NAVY);
+  line(s, b.name, 540, 220, 88, GOLD, 940);
+  if (sub) line(s, sub, 540, 300, 44, '#CBD5E1', 940, 'center', 500);
+  if (best) {
+    line(s, '★'.repeat(best.stars), 540, 520, 120, GOLD, 940);
+    const end = wrap(s, '“' + best.comment.trim() + '”', 540, 660, 60, '#fff', 900, 84, 6);
+    if (best.author_name) line(s, '— ' + best.author_name, 540, end + 20, 40, '#CBD5E1', 900, 'center', 500);
+  } else { line(s, '¿Necesitás un trabajo?', 540, 700, 76, '#fff', 940); line(s, 'Pedime presupuesto', 540, 810, 60, GOLD, 940); }
+  code(s, 340, 1220, 400); line(s, 'Mirá mis trabajos y opiniones', 540, 1690, 42, '#fff', 940);
+  if (phone) line(s, 'WhatsApp ' + phone, 540, 1790, 56, GOLD, 940);
+
+  const [sticker, k] = make(1000, 1000, GOLD);
+  line(k, '¿Me necesitás de nuevo?', 500, 110, 64, NAVY, 900);
+  line(k, b.name, 500, 200, 68, NAVY, 900);
+  code(k, 240, 250, 520);
+  line(k, 'Escaneá y escribime', 500, 850, 46, NAVY, 900);
+  if (phone) line(k, phone, 500, 940, 72, NAVY, 900);
+
+  return [['Tarjeta personal', 'tarjeta', card], ['Imagen para estados', 'estado', story], ['Calco o imán', 'calco', sticker]].map(([title, file, cv]) => ({ title, file: file + '-' + b.slug + '.png', src: cv.toDataURL('image/png') }));
+}
+function viewKit() {
+  return `<button class="btn sm gold" data-act="kit-close">← Volver a Clientes</button><h1>Kit de ${esc(S.kit.name)}</h1>
+  <p class="mute">Revisá los datos antes de mandarlo a imprimir.</p>
+  ${kitCards(S.kit.imgs)}`;
+}
+
 function tabAdmin() {
+  if (S.kit) return viewKit();
   return `<h1>Administrador</h1>
   <form data-form="admin-new"><div class="card"><h3>Dar de alta un cliente</h3>
     <label for="a1">Mail del cliente</label><input id="a1" name="email" type="email" required>
@@ -493,12 +614,15 @@ function tabAdmin() {
   <p class="small">Después, el cliente crea su cuenta con ese mismo mail y entra a su panel.</p>
   
   <h2>Clientes (${S.adminRows.length})</h2>
-  ${S.adminRows.map(b => { const d = daysLeft(b.access_until); return `<div class="card"><b>${esc(b.name)}</b> <span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span><br><span class="small">${esc(b.owner_email)}${b.owner_id ? ' · cuenta creada' : ' · aún no creó su cuenta'}</span><br>
+  ${S.adminRows.map(b => { const d = daysLeft(b.access_until); return `<div class="card"><b>${esc(b.name)}</b> <span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}<br><span class="small">${esc(b.owner_email)}${b.owner_id ? ' · cuenta creada' : ' · aún no creó su cuenta'}</span><br>
     <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + ' días'}</span><br>
     <button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="30">+30 días</button><button class="btn sm" data-act="adm-days" data-id="${b.id}" data-n="90">+90 días</button>
     <button class="btn sm line" data-act="adm-plan" data-id="${b.id}" data-p="${b.plan === 'pro' ? 'basico' : 'pro'}">Pasar a ${b.plan === 'pro' ? 'Básico' : 'Pro'}</button>
     <button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button>
     <button class="btn sm line" data-act="adm-open" data-id="${b.id}">Abrir panel</button>
+    ${b.trial_started_at ? '' : `<button class="btn sm gold" data-act="adm-trial" data-id="${b.id}">Dar 3 días gratis</button>`}
+    <button class="btn sm gold" data-act="adm-kit" data-id="${b.id}">Crear kit</button>
+    <button class="btn sm ${b.kit_enabled ? 'red' : 'line'}" data-act="adm-kit-on" data-id="${b.id}" data-on="${b.kit_enabled ? 0 : 1}">${b.kit_enabled ? 'Quitar kit al cliente' : 'Habilitar kit (ya pagó)'}</button>
     <button class="btn sm line" data-act="copy" data-v="${esc(base() + '#/p/' + b.slug)}">Copiar link público</button></div>`; }).join('')}`;
 }
 
@@ -515,8 +639,8 @@ const fail = e => toast((e && e.message) || 'Algo salió mal', true);
 const actions = {
   star(b) { opStars = +b.dataset.v; document.querySelectorAll('#sp button').forEach((x, i) => x.classList.toggle('on', i < opStars)); },
   'auth-mode'(b) { viewAuth(b.dataset.m); },
-  logout: async () => { await sb.auth.signOut(); S.biz = null; viewAuth(); },
-  tab: async b => { S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
+  logout: async () => { S.kit = null; S.pwRecovery = false; history.replaceState(null, '', base()); await sb.auth.signOut(); S.biz = null; viewAuth(); },
+  tab: async b => { S.kit = null; S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
   sub(b) { S.sub = b.dataset.s; renderPanel(); },
   copy(b) { copyText(b.dataset.v); },
   'track-wa'(b) { pub('track_event', { p_slug: b.dataset.slug, p_kind: 'whatsapp' }); },
@@ -530,7 +654,28 @@ const actions = {
   'adm-days': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: null, p_add_days: +b.dataset.n, p_active: null }); if (error) return fail(error); toast('Días sumados'); await refresh(); },
   'adm-plan': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: b.dataset.p, p_add_days: 0, p_active: null }); if (error) return fail(error); toast('Plan cambiado'); await refresh(); },
   'adm-active': async b => { const { error } = await sb.rpc('admin_update_business', { p_id: b.dataset.id, p_plan: null, p_add_days: 0, p_active: b.dataset.a === '1' }); if (error) return fail(error); await refresh(); },
-  'adm-open': async b => { S.biz = S.adminRows.find(x => x.id === b.dataset.id); S.adminMode = false; await loadBiz(); S.tab = 'inicio'; renderPanel(); window.scrollTo(0, 0); },
+  'adm-open': async b => { S.kit = null; S.biz = S.adminRows.find(x => x.id === b.dataset.id); S.adminMode = false; await loadBiz(); S.tab = 'inicio'; renderPanel(); window.scrollTo(0, 0); },
+  'adm-kit': async el => {
+    const b = S.adminRows.find(x => x.id === el.dataset.id);
+    const { data, error } = await sb.from('reviews').select('*').eq('business_id', b.id);
+    if (error) return fail(error);
+    S.kit = { name: b.name, imgs: kitImages(b, data || []) }; renderPanel(); window.scrollTo(0, 0);
+  },
+  'adm-trial': async el => {
+    const b = S.adminRows.find(x => x.id === el.dataset.id);
+    if (!window.confirm('¿Dar 3 días gratis a ' + b.name + '? Reemplaza los días que tenga ahora. Solo se puede usar una vez.')) return;
+    const { error } = await sb.rpc('admin_start_trial', { p_id: b.id });
+    if (error) return fail(error);
+    toast('Prueba gratis activada'); await refresh();
+  },
+  'adm-kit-on': async el => {
+    const on = el.dataset.on === '1';
+    const { error } = await sb.rpc('admin_set_kit', { p_id: el.dataset.id, p_on: on });
+    if (error) return fail(error);
+    toast(on ? 'Kit habilitado' : 'Kit quitado'); await refresh();
+  },
+  'my-kit': () => { S.kit = { id: S.biz.id, name: S.biz.name, imgs: kitImages(S.biz, S.data.reviews) }; renderPanel(); },
+  'kit-close': () => { S.kit = null; renderPanel(); window.scrollTo(0, 0); },
   'adm-back': async () => { S.adminMode = true; S.tab = 'admin'; await loadAdmin(); renderPanel(); window.scrollTo(0, 0); }
 };
 document.addEventListener('click', e => {
@@ -553,6 +698,7 @@ const forms = {
     if (mode === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) return viewAuth('login', error.message === 'Invalid login credentials' ? 'Mail o clave incorrectos.' : error.message === 'Email not confirmed' ? 'Confirmá tu mail desde el correo que te enviamos.' : error.message);
+      try { if (fd.get('remember') === 'on') localStorage.setItem('cm_mail', email); else localStorage.removeItem('cm_mail'); } catch (e) {}
       return viewApp();
     }
     if (mode === 'signup') {
