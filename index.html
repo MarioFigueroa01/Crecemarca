@@ -145,6 +145,15 @@ h3{color:var(--pri)}
 .cli h4::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:currentColor;margin-right:8px}
 .cli .acts.tres{margin-bottom:10px}
 .cli h4.s1{color:#14466e}.cli h4.s2{color:#8a5a00}.cli h4.s3{color:#0f6b66}
+.sec h1,.sec h2,.sec h3{color:var(--sec)}
+.sec h2{border-left-color:var(--sec)}
+.sec .btn:not(.gold):not(.green):not(.line):not(.red){background:var(--sec);border-color:var(--sec)}
+.sec .btn.line{color:var(--sec)}
+.kitbox h2{display:none}
+.nav button{font-size:13px}
+.nav button svg{color:var(--c)}
+.nav button.on{color:var(--c)}
+.nav button.on svg{background:var(--c);color:#fff}
 </style>
 </head>
 <body>
@@ -411,7 +420,9 @@ function renderPanel() {
   if (S.admin && S.adminMode === undefined) S.adminMode = true;
   const am = S.admin && S.adminMode;
   if (am && S.tab !== 'admin') S.tab = 'admin';
-  const tabs = am ? [['admin', 'Clientes']] : [['inicio', 'Inicio'], ['pagina', 'Página'], ['fotos', 'Fotos'], ['links', 'Links'], ['opiniones', 'Opiniones'], ['pro', 'Pro']];
+  const tabs = am ? [['admin', 'Clientes']] : [['inicio', 'Inicio'], ['pagina', 'Mi perfil'], ['links', 'Pedir opinión'], ['opiniones', 'Opiniones']];
+  const navOn = S.tab === 'fotos' ? 'pagina' : S.tab === 'pro' ? 'inicio' : S.tab;
+  const color = { inicio: '#14466e', pagina: '#0f6b66', links: '#8a5200', opiniones: '#5b3f99', admin: '#14466e' };
   let body = '';
   if (am) {
     body = tabAdmin();
@@ -423,13 +434,13 @@ function renderPanel() {
     const txt = !b.active ? '<b>Cuenta pausada</b><br>Tu página no se muestra. Hablá con quien te la armó.' : d < 0 ? '<b>Acceso vencido</b><br>Tu página está pausada y no podés hacer cambios. Renovala para volver a activarla.' : d === 0 ? '<b>Hoy es tu último día de acceso</b>' : `<b>${d}</b> ${d === 1 ? 'día' : 'días'} de acceso restantes <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
     const hire = b.is_trial ? `<a class="btn gold" target="_blank" rel="noopener" href="${esc('https://wa.me/543854135932?text=' + encodeURIComponent('Hola, quiero contratar CreceMarca para ' + b.name))}">Contratar por WhatsApp</a>` : '';
     const trialTxt = !b.active ? txt : d < 0 ? '<b>Terminó tu prueba gratis</b><br>Tu página está pausada. Contratá un plan para volver a activarla.' : d === 0 ? '<b>Hoy termina tu prueba gratis</b>' : `<b>Prueba gratis:</b> ${d === 1 ? 'queda 1 día' : 'quedan ' + d + ' días'} <span class="small">(hasta el ${fmtDate(b.access_until + 'T12:00:00')})</span>`;
-    body = `<div class="days ${cls}" role="status"><div>${b.is_trial ? trialTxt : txt}</div></div>${hire}` + ({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)();
+    body = `<div class="days ${cls}" role="status"><div>${b.is_trial ? trialTxt : txt}</div></div>${hire}` + `<div class="sec" style="--sec:${color[navOn] || color.inicio}">${({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)()}</div>`;
   }
   const title = am ? 'Administrador' : b ? b.name : 'Mi panel';
   app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
   <div class="wrap">${S.admin && !am ? '<button class="btn sm gold" data-act="adm-back">← Volver a Admin</button>' : ''}${!am && S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
   <p class="small center">${esc(S.user.email)}</p><p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p></div>
-  <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${S.tab === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div></nav>`;
+  <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" style="--c:${color[k]}" class="${navOn === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div></nav>`;
 }
 const writable = () => S.biz && S.biz.active && daysLeft(S.biz.access_until) >= 0 || S.admin;
 
@@ -445,28 +456,29 @@ function kitSection() {
 }
 function tabInicio() {
   const r = S.data.reviews, avg = r.length ? (r.reduce((a, x) => a + x.stars, 0) / r.length).toFixed(1).replace('.', ',') : '–';
-  const pend = S.data.links.filter(l => !l.used).length;
   const low = r.filter(x => x.stars <= 2 && !x.seen);
   return `${low.length ? `<div class="days bad"><div>Tenés ${low.length} opinión${low.length > 1 ? 'es' : ''} baja${low.length > 1 ? 's' : ''} sin ver.</div><button class="btn sm line" data-act="tab" data-t="opiniones">Ver</button></div>` : ''}
   <div class="hero"><span class="lbl">Tu calificación</span>
     <div class="num"><b>${avg}</b><span class="stars" aria-hidden="true">${starsTxt(r.length ? Math.round(r.reduce((a, x) => a + x.stars, 0) / r.length) : 0)}</span></div>
-    <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div><div><b>${pend}</b><span>Esperando respuesta</span></div></div></div>
+    <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div></div></div>
   <button class="btn gold" data-act="tab" data-t="links">+ Pedir una opinión</button>
   <h2>Compartí tu perfil</h2>
-  <div class="card"><p>Mandá este link a tus clientes para que vean tus trabajos, opiniones y contacto.</p><div class="url">${esc(publicUrl())}</div>
+  <div class="card"><p>Para que vean tus trabajos, opiniones y contacto.</p>
   <a class="btn green" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Te comparto el perfil de ' + S.biz.name + ' con trabajos y opiniones: ' + publicUrl())}">Compartir por WhatsApp</a>
   <div class="two-btn"><button class="btn sm" data-act="copy" data-v="${esc(publicUrl())}">Copiar link</button><a class="btn sm line" target="_blank" rel="noopener" href="${esc(publicUrl())}">Ver mi perfil</a></div></div>
-  ${kitSection()}
   <h2>Últimas opiniones</h2>
-  ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Generá un link después de tu próximo trabajo.</p>'}`;
+  ${r.slice(0, 3).map(x => `<div class="card rev"><div class="stars">${starsTxt(x.stars)}</div><p>${esc(x.comment)}</p><p class="ver">✓ Opinión por link único${x.job_type ? ' · ' + esc(x.job_type) : ''}</p></div>`).join('') || '<p class="mute">Todavía no hay opiniones. Pedí una después de tu próximo trabajo.</p>'}
+  <details class="info kitbox" ${S.biz.kit_enabled ? 'open' : ''}><summary>Kit de promoción (opcional)</summary>${kitSection()}</details>
+  <button class="btn sm line" data-act="tab" data-t="pro">Más opciones (Pro)</button>`;
 }
 
 function svcRow(s = {}) {
   return `<div class="row svc-row" style="align-items:flex-end"><div style="flex:3"><label>Servicio</label><input name="sn" value="${esc(s.name || '')}" placeholder="Ej: Instalación"></div><div style="flex:2"><label>Desde $</label><input name="sp" inputmode="numeric" value="${esc(s.price_from || '')}"></div><button type="button" class="btn sm red" style="flex:0 0 auto;min-width:0" data-act="del-row" aria-label="Quitar servicio">✕</button></div>`;
 }
+const perfilTabs = () => `<div class="two-btn">${[['pagina', 'Mis datos'], ['fotos', 'Mis fotos']].map(([k, l]) => `<button class="btn sm ${S.tab === k ? '' : 'line'}" data-act="tab" data-t="${k}">${l}</button>`).join('')}</div>`;
 function tabPagina() {
   const b = S.biz;
-  return `<h1>Mi página</h1><p class="mute">Completá lo que va a ver tu cliente.</p>
+  return `<h1>Mi perfil</h1>${perfilTabs()}<p class="mute">Esto es lo que van a ver tus clientes.</p>
   <form data-form="pagina">
   <div class="card">
     <label for="f1">Nombre del negocio o profesional</label><input id="f1" name="name" value="${esc(b.name)}" required>
@@ -490,7 +502,7 @@ function tabPagina() {
 
 function tabFotos() {
   const ph = S.data.photos, n = ph.length;
-  return `<h1>Fotos de trabajos</h1><p class="mute">Hasta 10 fotos de antes y después. Es opcional. Usá fotos sin caras, patentes ni direcciones, y con permiso del cliente.</p>
+  return `<h1>Mi perfil</h1>${perfilTabs()}<p class="mute">Hasta 10 fotos de antes y después. Es opcional. Usá fotos sin caras, patentes ni direcciones, y con permiso del cliente.</p>
   <p><b>${n} de 10 subidas</b></p>
   <form data-form="foto"><div class="card">
     <label for="k">Tipo</label><select id="k" name="kind"><option value="antes">Antes</option><option value="despues">Después</option></select>
@@ -502,17 +514,17 @@ function tabFotos() {
 
 function tabLinks() {
   const nl = S.newLink;
-  return `<h1>Links para opinar</h1><p class="mute">Generá un link por cada trabajo terminado. Sirve para una sola opinión y no se puede repetir.</p>
+  return `<h1>Pedir opinión</h1><div class="card"><p><b>1.</b> Anotá el trabajo y el WhatsApp.<br><b>2.</b> Tocá Crear link.<br><b>3.</b> Envialo. Tu cliente elige las estrellas.</p></div>
   <form data-form="link"><div class="card">
     <label for="j1">Trabajo realizado</label><input id="j1" name="job_type" placeholder="Ej: Instalación de split" required>
     <label for="j2">WhatsApp del cliente (obligatorio, no se muestra)</label><input id="j2" name="client_phone" inputmode="tel" placeholder="Con característica, ej: 3854123456" required minlength="8">
     <p class="small">Un mismo cliente puede volver a opinar 30 días después, por otro trabajo. Máximo 10 links por día.</p>
-    <button class="btn gold" type="submit" ${writable() ? '' : 'disabled'}>Generar link</button></div></form>
+    <button class="btn gold" type="submit" ${writable() ? '' : 'disabled'}>Crear link</button></div></form>
   ${nl ? `<div class="card"><h3>Link nuevo</h3><p style="word-break:break-all"><b>${esc(nl.url)}</b></p>
     <a class="btn green" target="_blank" rel="noopener" href="${wa(nl.phone, 'Hola, gracias por confiar en ' + S.biz.name + '. ¿Me dejás tu opinión del trabajo? Es un minuto: ' + nl.url)}">Enviar por WhatsApp</a>
     <button class="btn line" data-act="copy" data-v="${esc(nl.url)}">Copiar link</button></div>` : ''}
-  <h2>Últimos links</h2>
-  <div class="card">${S.data.links.map(l => `<div class="svc"><span>${esc(l.job_type || 'Trabajo')} <span class="small">· ${fmtDate(l.created_at)}</span></span>${l.used ? '<span class="badge ok">Usado</span>' : `<a class="btn sm green" target="_blank" rel="noopener" href="${wa(l.client_phone, 'Hola, gracias por confiar en ' + S.biz.name + '. ¿Me dejás tu opinión del trabajo? Es un minuto: ' + base() + '#/o/' + l.token)}">Reenviar</a>`}</div>`).join('') || '<p class="mute">Todavía no generaste links.</p>'}</div>`;
+  <h2>Pedidos enviados</h2>
+  <div class="card">${S.data.links.map(l => `<div class="svc"><span>${esc(l.job_type || 'Trabajo')} <span class="small">· ${fmtDate(l.created_at)}</span></span>${l.used ? '<span class="badge ok">Ya opinó</span>' : `<a class="btn sm green" target="_blank" rel="noopener" href="${wa(l.client_phone, 'Hola, gracias por confiar en ' + S.biz.name + '. ¿Me dejás tu opinión del trabajo? Es un minuto: ' + base() + '#/o/' + l.token)}">Reenviar</a>`}</div>`).join('') || '<p class="mute">Todavía no pediste opiniones.</p>'}</div>`;
 }
 
 function tabOpiniones() {
@@ -528,6 +540,9 @@ function tabOpiniones() {
 }
 
 function tabPro() {
+  return '<button class="btn sm line" data-act="tab" data-t="inicio">← Volver al inicio</button>' + proBody();
+}
+function proBody() {
   if (S.biz.plan !== 'pro') return `<h1>Plan Pro</h1><div class="card"><p>Con el plan Pro tenés:</p><p>✓ Historial de clientes<br>✓ Estadísticas de visitas y estrellas<br>✓ Alertas de opinión baja<br>✓ Varios usuarios por empresa</p><p class="mute">Pedile a quien te armó la página que te pase al plan Pro.</p></div>`;
   const subs = [['clientes', 'Clientes'], ['stats', 'Estadísticas'], ['equipo', 'Equipo']];
   const head = `<h1>Pro <span class="badge pro">PRO</span></h1><div>${subs.map(([k, l]) => `<button class="btn sm ${S.sub === k ? '' : 'line'}" data-act="sub" data-s="${k}">${l}</button>`).join('')}</div>`;
