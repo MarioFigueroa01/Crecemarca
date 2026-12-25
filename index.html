@@ -321,6 +321,30 @@ function viewPending() {
   <p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p></div>`;
 }
 
+/* ---------- En línea ---------- */
+function beat() { if (sb && S.user && !S.admin && document.visibilityState === 'visible') sb.rpc('ping').then(() => {}, () => {}); }
+const online = sec => sec !== undefined && sec < 130;
+function presenceBadge(mail) {
+  const sec = (S.presence || {})[String(mail || '').toLowerCase()];
+  const ago = sec === undefined ? 'Sin conexiones todavía' : sec < 3600 ? 'Visto hace ' + Math.max(1, Math.round(sec / 60)) + ' min' : sec < 86400 ? 'Visto hace ' + Math.round(sec / 3600) + ' h' : 'Visto hace ' + Math.round(sec / 86400) + (Math.round(sec / 86400) === 1 ? ' día' : ' días');
+  return `<span data-pres="${esc(mail)}" class="badge ${online(sec) ? 'ok' : ''}">${online(sec) ? '● En línea' : ago}</span>`;
+}
+const onlineCount = () => S.adminRows.filter(b => online((S.presence || {})[String(b.owner_email || '').toLowerCase()])).length;
+async function loadPresence() {
+  const { data } = await sb.rpc('admin_presence');
+  if (data) S.presence = Object.fromEntries(data.map(x => [x.email, x.seconds_ago]));
+}
+async function tick() {
+  if (!sb || !S.user || document.visibilityState !== 'visible') return;
+  if (!S.admin) return beat();
+  if (S.tab !== 'admin' || !document.querySelector('[data-pres]')) return;
+  await loadPresence();
+  document.querySelectorAll('[data-pres]').forEach(el => { el.outerHTML = presenceBadge(el.dataset.pres); });
+  const n = document.getElementById('on-count'); if (n) n.textContent = onlineCount();
+}
+setInterval(tick, 45000);
+document.addEventListener('visibilitychange', tick);
+
 /* ---------- App (panel) ---------- */
 async function viewApp() {
   try { await loadSB(); } catch (e) { app.innerHTML = '<div class="wrap center"><h1>Sin conexión</h1><p class="mute">Revisá tu internet e intentá de nuevo.</p></div>'; return; }
@@ -333,6 +357,7 @@ async function viewApp() {
   S.user = session.user;
   const { data: adm } = await sb.rpc('is_admin');
   S.admin = !!adm;
+  if (!S.admin) beat();
   const { data: list, error } = await sb.rpc('claim_my_businesses');
   if (error) toast(error.message, true);
   S.list = list || [];
@@ -367,6 +392,7 @@ async function loadAdmin() {
   const acc = await sb.rpc('admin_list_accounts');
   if (acc.error) toast(acc.error.message, true);
   S.accounts = acc.data || [];
+  await loadPresence();
 }
 const isOwner = () => S.admin || (S.biz && S.biz.owner_id === S.user.id);
 const publicUrl = () => base() + '#/p/' + S.biz.slug;
@@ -424,7 +450,7 @@ function tabInicio() {
   return `${low.length ? `<div class="days bad"><div>Tenés ${low.length} opinión${low.length > 1 ? 'es' : ''} baja${low.length > 1 ? 's' : ''} sin ver.</div><button class="btn sm line" data-act="tab" data-t="opiniones">Ver</button></div>` : ''}
   <div class="hero"><span class="lbl">Tu calificación</span>
     <div class="num"><b>${avg}</b><span class="stars" aria-hidden="true">${starsTxt(r.length ? Math.round(r.reduce((a, x) => a + x.stars, 0) / r.length) : 0)}</span></div>
-    <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div><div><b>${pend}</b><span>Links sin usar</span></div></div></div>
+    <div class="two"><div><b>${r.length}</b><span>Opiniones</span></div><div><b>${pend}</b><span>Esperando respuesta</span></div></div></div>
   <button class="btn gold" data-act="tab" data-t="links">+ Pedir una opinión</button>
   <h2>Compartí tu perfil</h2>
   <div class="card"><p>Mandá este link a tus clientes para que vean tus trabajos, opiniones y contacto.</p><div class="url">${esc(publicUrl())}</div>
@@ -672,9 +698,11 @@ function tabAdmin() {
   ${pendingCards()}
   
   <h2>Clientes (${S.adminRows.length})</h2>
+  <p class="small">En línea ahora: <b id="on-count">${onlineCount()}</b></p>
   ${S.adminRows.map(b => { const d = daysLeft(b.access_until), trial = !b.trial_started_at; return `<div class="card cli">
     <div class="cli-top"><b>${esc(b.name)}</b><span class="badge ${b.plan === 'pro' ? 'pro' : ''}">${b.plan === 'pro' ? 'PRO' : 'BÁSICO'}</span></div>
     <p class="cli-mail">${esc(b.owner_email)}<br>${b.owner_id ? 'Cuenta creada' : 'Aún no creó su cuenta'}</p>
+    <p style="margin:0 0 10px">${presenceBadge(b.owner_email)}</p>
     <div class="acts tres">${b.owner_id || (S.accounts || []).some(a => a.email.toLowerCase() === (b.owner_email || '').toLowerCase()) ? `<button class="btn sm line" data-act="adm-pass" data-mail="${esc(b.owner_email)}">Cambiar clave</button>` : ''}<button class="btn sm line" data-act="adm-active" data-id="${b.id}" data-a="${b.active ? 0 : 1}">${b.active ? 'Pausar' : 'Activar'}</button><button class="btn sm red" data-act="adm-del" data-id="${b.id}">Borrar</button></div>
     ${newPassCard(b.owner_email)}
     <span class="badge ${!b.active ? 'bad' : d < 0 ? 'bad' : d <= 7 ? 'warn' : 'ok'}">${!b.active ? 'Pausado' : d < 0 ? 'Vencido' : d + (d === 1 ? ' día' : ' días')}</span>${b.is_trial ? ' <span class="badge warn">PRUEBA GRATIS</span>' : ''}
@@ -721,7 +749,7 @@ const actions = {
   },
   'adm-del-user': async b => { if (!confirm('¿Borrar el usuario ' + b.dataset.mail + '? No se puede deshacer.')) return; const { error } = await sb.rpc('admin_delete_user', { p_user: b.dataset.id }); if (error) return fail(error); toast('Usuario borrado'); await refresh(); },
   'adm-reject': async b => { if (!confirm('¿Borrar esta cuenta?')) return; const { error } = await sb.rpc('admin_reject', { p_user: b.dataset.id }); if (error) return fail(error); await refresh(); },
-  logout: async () => { S.kit = null; S.newPass = null; S.pwRecovery = false; history.replaceState(null, '', base()); await sb.auth.signOut(); S.biz = null; viewAuth(); },
+  logout: async () => { S.kit = null; S.newPass = null; S.pwRecovery = false; history.replaceState(null, '', base()); if (!S.admin) await sb.rpc('ping', { p_online: false }); await sb.auth.signOut(); S.biz = null; viewAuth(); },
   tab: async b => { S.kit = null; S.newPass = null; S.tab = b.dataset.t; S.newLink = null; if (S.tab === 'admin') await loadAdmin(); renderPanel(); window.scrollTo(0, 0); },
   sub(b) { S.sub = b.dataset.s; renderPanel(); },
   copy(b) { copyText(b.dataset.v); },
