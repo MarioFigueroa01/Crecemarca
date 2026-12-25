@@ -154,6 +154,8 @@ h3{color:var(--pri)}
 .nav button svg{color:var(--c)}
 .nav button.on{color:var(--c)}
 .nav button.on svg{background:var(--c);color:#fff}
+.logo-neg{display:block;width:120px;height:120px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:20px;margin:0 0 12px}
+.ava img{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff}
 </style>
 </head>
 <body>
@@ -243,6 +245,7 @@ async function viewPublic(slug) {
   const antes = data.photos.filter(p => p.kind === 'antes'), desp = data.photos.filter(p => p.kind === 'despues');
   const avg = data.avg ? Number(data.avg).toFixed(1).replace('.', ',') : null;
   app.innerHTML = `<div class="wrap">
+    ${data.logo ? `<img class="logo-neg" src="${photoUrl(data.logo)}" alt="Logo de ${esc(data.name)}">` : ''}
     <h1>${esc(data.name)}</h1>
     <p class="mute">${[data.rubro, data.zone].filter(Boolean).map(esc).join(' · ')}</p>
     ${avg ? `<p><span class="stars">★</span> <b>${avg}</b> <span class="mute">(${data.count} ${data.count === 1 ? 'opinión' : 'opiniones'})</span></p>` : ''}
@@ -437,7 +440,7 @@ function renderPanel() {
     body = `<div class="days ${cls}" role="status"><div>${b.is_trial ? trialTxt : txt}</div></div>${hire}` + `<div class="sec" style="--sec:${color[navOn] || color.inicio}">${({ inicio: tabInicio, pagina: tabPagina, fotos: tabFotos, links: tabLinks, opiniones: tabOpiniones, pro: tabPro }[S.tab] || tabInicio)()}</div>`;
   }
   const title = am ? 'Administrador' : b ? b.name : 'Mi panel';
-  app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
+  app.innerHTML = `<div class="top"><div class="in"><span class="ava" aria-hidden="true">${am || !b ? '★' : b.logo_path ? `<img src="${photoUrl(b.logo_path)}" alt="">` : esc(b.name.trim().charAt(0).toUpperCase())}</span><span class="who"><small>CreceMarca${!am && b ? ' · ' + (b.plan === 'pro' ? 'Pro' : 'Básico') : ''}</small><b>${esc(title)}</b></span><button class="out" data-act="logout">Salir</button></div></div>
   <div class="wrap">${S.admin && !am ? '<button class="btn sm gold" data-act="adm-back">← Volver a Admin</button>' : ''}${!am && S.list.length > 1 ? `<label for="bs">Negocio</label><select id="bs" data-act="pick-biz">${S.list.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}${body}
   <p class="small center">${esc(S.user.email)}</p><p class="center small">CreceMarca · Mario Martín Figueroa Wottitz, CEO</p></div>
   <nav class="nav" aria-label="Menú"><div class="in">${tabs.map(([k, l]) => `<button data-act="tab" data-t="${k}" style="--c:${color[k]}" class="${navOn === k ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div></nav>`;
@@ -479,6 +482,11 @@ const perfilTabs = () => `<div class="two-btn">${[['pagina', 'Mis datos'], ['fot
 function tabPagina() {
   const b = S.biz;
   return `<h1>Mi perfil</h1>${perfilTabs()}<p class="mute">Esto es lo que van a ver tus clientes.</p>
+  <form data-form="logo"><div class="card"><h3>Tu logo</h3>
+    ${b.logo_path ? `<img class="logo-neg" src="${photoUrl(b.logo_path)}" alt="Tu logo">` : '<p class="small">Se muestra arriba de tu perfil. Es opcional.</p>'}
+    <label for="lg">${b.logo_path ? 'Cambiar imagen' : 'Elegir imagen'}</label><input id="lg" name="file" type="file" accept="image/*" required>
+    <button class="btn" type="submit" ${writable() ? '' : 'disabled'}>Subir logo</button>
+    ${b.logo_path && writable() ? '<button type="button" class="btn sm line" data-act="del-logo">Quitar logo</button>' : ''}</div></form>
   <form data-form="pagina">
   <div class="card">
     <label for="f1">Nombre del negocio o profesional</label><input id="f1" name="name" value="${esc(b.name)}" required>
@@ -625,7 +633,7 @@ function qrMatrix(text) {
 }
 
 /* ---------- Kit de promoción ---------- */
-function kitImages(b, reviews) {
+function kitImages(b, reviews, logo) {
   const NAVY = '#0E1D2D', GOLD = '#FFB400', url = base() + '#/p/' + b.slug;
   const list = reviews.filter(r => !r.hidden), avg = list.length ? list.reduce((a, r) => a + r.stars, 0) / list.length : 0;
   const best = list.filter(r => r.allow_publish && r.stars >= 4 && (r.comment || '').trim()).sort((a, c) => c.stars - a.stars || String(c.created_at).localeCompare(String(a.created_at)))[0];
@@ -642,14 +650,16 @@ function kitImages(b, reviews) {
   const code = (g, x, y, size) => { const m = qrMatrix(url), k = Math.floor(size / (m.length + 8)), side = k * (m.length + 8), ox = x + Math.floor((size - side) / 2), oy = y + Math.floor((size - side) / 2); g.fillStyle = '#fff'; g.fillRect(x, y, size, size); g.fillStyle = '#000'; m.forEach((row, j) => row.forEach((d, i) => { if (d) g.fillRect(ox + (i + 4) * k, oy + (j + 4) * k, k, k); })); };
 
   const [card, c] = make(1050, 600, NAVY);
-  line(c, b.name, 60, 130, 64, GOLD, 560, 'left');
+  if (logo) c.drawImage(logo, 60, 40, 120, 120);
+  line(c, b.name, logo ? 200 : 60, 125, 64, GOLD, logo ? 420 : 560, 'left');
   if (sub) line(c, sub, 60, 190, 34, '#CBD5E1', 560, 'left', 500);
   if (list.length) line(c, '★ ' + avg.toFixed(1).replace('.', ',') + ' · ' + list.length + (list.length === 1 ? ' opinión' : ' opiniones'), 60, 310, 44, '#fff', 560, 'left');
   if (phone) { line(c, 'WhatsApp', 60, 440, 30, '#CBD5E1', 560, 'left', 500); line(c, phone, 60, 510, 58, '#fff', 560, 'left'); }
   code(c, 660, 90, 340); line(c, 'Mirá mis trabajos', 830, 490, 34, '#fff', 340);
 
   const [story, s] = make(1080, 1920, NAVY);
-  line(s, b.name, 540, 220, 88, GOLD, 940);
+  if (logo) s.drawImage(logo, 474, 14, 132, 132);
+  line(s, b.name, 540, 230, 88, GOLD, 940);
   if (sub) line(s, sub, 540, 300, 44, '#CBD5E1', 940, 'center', 500);
   if (best) {
     line(s, '★'.repeat(best.stars), 540, 520, 120, GOLD, 940);
@@ -737,6 +747,13 @@ const photoCompress = file => new Promise((res, rej) => {
   img.onerror = () => rej(new Error('La foto no es válida'));
   img.src = u;
 });
+const logoCompress = file => new Promise((res, rej) => {
+  const img = new Image(), u = URL.createObjectURL(file);
+  img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); const k = Math.min(400 / img.width, 400 / img.height), w = img.width * k, h = img.height * k; g.drawImage(img, (400 - w) / 2, (400 - h) / 2, w, h); c.toBlob(b => { URL.revokeObjectURL(u); b ? res(b) : rej(new Error('No se pudo procesar la imagen')); }, 'image/jpeg', 0.85); };
+  img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('La imagen no es válida')); };
+  img.src = u;
+});
+const loadLogo = b => new Promise(res => { if (!b.logo_path) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = photoUrl(b.logo_path); });
 const refresh = async () => { await reloadBiz(); if (S.admin && S.tab === 'admin') await loadAdmin(); renderPanel(); };
 const fail = e => toast((e && e.message) || 'Algo salió mal', true);
 
@@ -751,12 +768,20 @@ const actions = {
     S.newPass = { mail: b.dataset.mail, pass }; renderPanel(); const n = document.getElementById('np'); if (n) n.scrollIntoView({ block: 'center' });
   },
   'pass-close'() { S.newPass = null; renderPanel(); },
+  'del-logo': async () => {
+    if (!confirm('¿Quitar tu logo?')) return;
+    const old = S.biz.logo_path;
+    const { error } = await sb.from('businesses').update({ logo_path: '' }).eq('id', S.biz.id);
+    if (error) return fail(error);
+    await sb.storage.from('photos').remove([old]); await refresh();
+  },
   'adm-del': async b => {
     const biz = S.adminRows.find(x => x.id === b.dataset.id); if (!biz) return;
     if (!confirm('¿Borrar "' + biz.name + '"? Se borran su cuenta, su página, fotos y opiniones. No se puede deshacer.')) return;
     const { data: fotos, error: e1 } = await sb.from('photos').select('path').eq('business_id', biz.id);
     if (e1) return fail(e1);
-    if (fotos && fotos.length) { const r = await sb.storage.from('photos').remove(fotos.map(f => f.path)); if (r.error) return fail(r.error); }
+    const archivos = (fotos || []).map(f => f.path).concat(biz.logo_path ? [biz.logo_path] : []);
+    if (archivos.length) { const r = await sb.storage.from('photos').remove(archivos); if (r.error) return fail(r.error); }
     const { error } = await sb.rpc('admin_delete_business', { p_id: biz.id });
     if (error) return fail(error);
     S.list = S.list.filter(x => x.id !== biz.id); if (S.biz && S.biz.id === biz.id) S.biz = null;
@@ -784,7 +809,7 @@ const actions = {
     const b = S.adminRows.find(x => x.id === el.dataset.id);
     const { data, error } = await sb.from('reviews').select('*').eq('business_id', b.id);
     if (error) return fail(error);
-    S.kit = { name: b.name, imgs: kitImages(b, data || []) }; renderPanel(); window.scrollTo(0, 0);
+    S.kit = { name: b.name, imgs: kitImages(b, data || [], await loadLogo(b)) }; renderPanel(); window.scrollTo(0, 0);
   },
   'approve-trial': async el => {
     const f = el.closest('form'), fd = new FormData(f), mail = el.dataset.mail.toLowerCase();
@@ -813,7 +838,7 @@ const actions = {
     if (error) return fail(error);
     toast(on ? 'Kit habilitado' : 'Kit quitado'); await refresh();
   },
-  'my-kit': () => { S.kit = { id: S.biz.id, name: S.biz.name, imgs: kitImages(S.biz, S.data.reviews) }; renderPanel(); },
+  'my-kit': async () => { const b = S.biz; S.kit = { id: b.id, name: b.name, imgs: kitImages(b, S.data.reviews, await loadLogo(b)) }; renderPanel(); },
   'kit-close': () => { S.kit = null; renderPanel(); window.scrollTo(0, 0); },
   'adm-back': async () => { S.adminMode = true; S.tab = 'admin'; await loadAdmin(); renderPanel(); window.scrollTo(0, 0); }
 };
@@ -864,6 +889,19 @@ const forms = {
     if (del.error) return fail(del.error);
     if (rows.length) { const ins = await sb.from('services').insert(rows); if (ins.error) return fail(ins.error); }
     toast('Cambios guardados'); await refresh();
+  },
+  async logo(fd, f) {
+    const file = fd.get('file'); if (!file || !file.size) return;
+    const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Subiendo…';
+    try {
+      const blob = await logoCompress(file), old = S.biz.logo_path, path = S.biz.id + '/logo-' + crypto.randomUUID() + '.jpg';
+      const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const { error } = await sb.from('businesses').update({ logo_path: path }).eq('id', S.biz.id);
+      if (error) { await sb.storage.from('photos').remove([path]); throw error; }
+      if (old) await sb.storage.from('photos').remove([old]);
+      toast('Logo guardado'); await refresh();
+    } catch (e) { fail(e); renderPanel(); }
   },
   async foto(fd, f) {
     if (S.data.photos.length >= 10) return toast('Ya llegaste a las 10 fotos', true);
