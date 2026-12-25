@@ -296,7 +296,7 @@ function viewAuth(mode = 'login', msg = '') {
     <form data-form="auth" data-mode="${mode}">
       ${mode === 'signup' ? '<label for="bn">Nombre de tu negocio</label><input id="bn" name="business" maxlength="80" autocomplete="organization" required>' : ''}
       <label for="e">Mail</label><input id="e" name="email" type="email" autocomplete="username" value="${esc(mail)}" required>
-      ${mode !== 'reset' ? `<label for="p">Clave</label><input id="p" name="password" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required>` : ''}
+      ${mode !== 'reset' ? `<label for="p">Clave</label><input id="p" name="password" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" minlength="6" required><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" checked onchange="document.getElementById('p').type=this.checked?'text':'password'" style="width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0"> Ver la clave</label>` : ''}
       ${mode === 'login' ? '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="remember" style="width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0" checked> Recordar mi usuario</label>' : ''}
       <button class="btn" type="submit">${mode === 'login' ? 'Ingresar' : mode === 'signup' ? 'Crear cuenta' : 'Enviarme el mail'}</button>
     </form>
@@ -308,7 +308,7 @@ function viewAuth(mode = 'login', msg = '') {
 }
 function viewNewPassword() {
   app.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Elegí tu nueva clave</h1>
-  <form data-form="newpw"><label for="p">Nueva clave</label><input id="p" name="password" type="password" minlength="6" required autocomplete="new-password"><button class="btn" type="submit">Guardar clave</button></form>
+  <form data-form="newpw"><label for="p">Nueva clave</label><input id="p" name="password" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" required autocomplete="new-password"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" checked onchange="document.getElementById('p').type=this.checked?'text':'password'" style="width:24px;height:24px;min-height:0;flex:0 0 24px;margin:0"> Ver la clave</label><button class="btn" type="submit">Guardar clave</button></form>
   <button class="btn line" data-act="logout">Volver a ingresar</button></div>`;
 }
 
