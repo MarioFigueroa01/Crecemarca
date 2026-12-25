@@ -656,6 +656,7 @@ function pendingCards() {
     ${has ? '<p class="small">Ya tiene un negocio cargado con este mail.</p>' : `<label>Nombre del negocio</label><input name="name" value="${esc(a.business_name)}" placeholder="Vacío si es un empleado">
     <div class="row"><div><label>Plan</label><select name="plan"><option value="basico">Básico</option><option value="pro">Pro</option></select></div><div><label>Días</label><input name="days" type="number" value="30" min="0"></div></div>`}
     <button class="btn gold" type="submit">Dar de alta</button>
+    <button class="btn green" type="button" data-act="approve-trial" data-mail="${esc(a.email)}">Dar 3 días de prueba gratis</button>
     <button class="btn sm red" type="button" data-act="adm-reject" data-id="${a.user_id}">Borrar</button></div></form>`; }).join('');
 }
 
@@ -741,6 +742,20 @@ const actions = {
     const { data, error } = await sb.from('reviews').select('*').eq('business_id', b.id);
     if (error) return fail(error);
     S.kit = { name: b.name, imgs: kitImages(b, data || []) }; renderPanel(); window.scrollTo(0, 0);
+  },
+  'approve-trial': async el => {
+    const f = el.closest('form'), fd = new FormData(f), mail = el.dataset.mail.toLowerCase();
+    const find = () => S.adminRows.find(x => (x.owner_email || '').toLowerCase() === mail);
+    const name = (fd.get('name') || '').trim();
+    if (!find() && !name) return toast('Escribí el nombre del negocio', true);
+    if (find() && find().trial_started_at) return toast('Ese negocio ya usó la prueba gratis', true);
+    el.disabled = true;
+    const a = await sb.rpc('admin_approve', { p_user: f.dataset.id, p_name: name, p_plan: fd.get('plan') || 'basico', p_days: 0 });
+    if (a.error) { el.disabled = false; return fail(a.error); }
+    await loadAdmin();
+    const b = find(), t = b ? await sb.rpc('admin_start_trial', { p_id: b.id }) : { error: { message: 'Se dio el alta, pero no se activó la prueba' } };
+    if (t.error) fail(t.error); else toast('Alta con 3 días gratis');
+    await refresh();
   },
   'adm-trial': async el => {
     const b = S.adminRows.find(x => x.id === el.dataset.id);
